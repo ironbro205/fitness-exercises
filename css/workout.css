@@ -1,0 +1,147 @@
+/* css/workout.css — 운동 탭 · 부위 카드 · 주간 계획 · 루틴 미리보기 (시안 A s2) */
+
+/* ═══════════════════════════════════════════════
+   머리 줄 · 숫자 줄 · 태그 (주간 화면 · 부위 카드 · 미리보기 공용)
+   ═══════════════════════════════════════════════ */
+.wk-head-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0 16px; }
+.wk-h1 { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.wk-side { font-size: 14px; color: var(--text-muted); flex: none; }
+.wk-stats { display: flex; flex-wrap: wrap; column-gap: 22px; row-gap: 4px; margin-top: 12px; }
+.wk-stat { display: flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--text-muted); }
+.wk-stat .num { font-size: 24px; font-weight: 600; color: var(--text); }
+.wk-tag, .week-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  letter-spacing: 0;
+  flex: none;
+}
+.wk-sec { margin-top: 22px; }
+.wk-all-done { font-size: 15px; font-weight: 600; color: var(--text-muted); padding: 4px; }
+
+/* ═══════════════════════════════════════════════
+   주간 화면 — 세션 카드 · 끝난 세션 · 아래 목록
+   ═══════════════════════════════════════════════ */
+.week-session-list { display: flex; flex-direction: column; gap: 12px; }
+.week-session-card {
+  padding: 18px 20px 20px;
+  cursor: pointer;
+  transition: background-color var(--t-press) var(--ease);
+}
+.week-session-card:active { background: var(--surface-2); }
+.wk-sess-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.week-session-label { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-focus { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
+.wk-focus b { color: var(--text); font-weight: 500; margin-left: 6px; }
+.wk-cta { margin-top: 16px; height: 52px; font-size: 17px; }
+.wk-cta-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-compact { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wk-compact-main { min-width: 0; flex: 1; }
+.wk-play { width: 52px; height: 52px; padding: 0; flex: none; }
+
+.week-done-row { min-height: 56px; }
+.wk-done-check { display: grid; place-items: center; width: 24px; color: var(--text-muted); flex: none; }
+.wk-done-name { font-size: 16px; font-weight: 500; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-done-when { font-size: 13px; color: var(--text-muted); flex: none; padding-right: 4px; }
+.wk-more { margin-top: 12px; }
+/* 운동 탭 스크롤 끝 여백 — 맨 아래 「유산소」 줄이 탭바(+ safe-area)에 가리지 않게 (.pb-32 보다 뒤라 이긴다) */
+.wk { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 48px); }
+
+/* 기본 루틴 화면 맨 위 「이번 주 계획」으로 돌아가는 줄 */
+.week-back-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-left: -4px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════
+   부위 카드 — 2열 네 장
+   ═══════════════════════════════════════════════ */
+.body-part-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.body-part-card {
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color var(--t-press) var(--ease);
+}
+.body-part-card:active { background: var(--surface-2); }
+.body-part-name { font-family: var(--font-num); font-size: 28px; font-weight: 600; letter-spacing: 0; line-height: 1; }
+.body-part-desc { font-size: 13px; color: var(--text-muted); }
+
+/* ═══════════════════════════════════════════════
+   미리보기 — 세션 이름 · 숫자 줄 · 메모 · 종목 목록 · 시작
+   ═══════════════════════════════════════════════ */
+.pv-back { margin-left: -10px; }
+.pv-title { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; margin-top: 4px; overflow-wrap: anywhere; }
+.pv-empty { font-size: 14px; color: var(--text-muted); margin-top: 8px; }
+.pv-memo { margin-top: 14px; background: var(--surface); border-radius: var(--r-inner); }
+.pv-memo > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.pv-memo > summary::-webkit-details-marker { display: none; }
+.pv-memo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-memo[open] > summary { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+.pv-memo[open] .pv-memo-text { white-space: normal; line-height: 1.55; color: var(--text); }
+.pv-memo-caret { display: flex; flex: none; transition: transform 0.2s var(--ease); }
+.pv-memo[open] .pv-memo-caret { transform: rotate(180deg); }
+
+.pv-list { margin-top: 18px; }
+.routine-exercise {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.routine-exercise + .routine-exercise { border-top: 1px solid var(--line); }
+.routine-exercise:active { background: var(--surface-2); }
+.routine-ex-num {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.routine-ex-main { flex: 1; min-width: 0; }
+.routine-ex-name { font-size: 16px; font-weight: 600; color: var(--text); line-height: 1.35; }
+.routine-ex-note { font-size: 13px; color: var(--text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-ex-prescription { font-size: 14px; color: var(--text); margin-top: 6px; font-variant-numeric: tabular-nums; line-height: 1.45; }
+.routine-ex-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+.pv-plate { font-size: 11px; color: var(--text-muted); margin-left: 3px; }
+
+/* 시작 단추 — 목록이 길어도 탭바 위에 붙어 있다 */
+.pv-cta {
+  position: sticky;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  margin-top: 20px;
+  z-index: 2;
+}
+.pv-cta .btn-primary[disabled] { opacity: 0.4; cursor: not-allowed; }
+.wk-stats, .week-session-label, .wk-h1 { line-height: 1.2; }

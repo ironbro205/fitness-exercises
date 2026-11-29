@@ -8,6 +8,13 @@
 export const KEY_SNAPSHOT = 'fitness/snapshot.json';
 export const KEY_PLAN_CARDIO = 'fitness/plan-cardio.json';
 
+// Server backup of the app's backup file: latest copy + one file per KST day ('fitness/backup/<YYYY-MM-DD>.json').
+export const BACKUP_PREFIX = 'fitness/backup/';
+export const KEY_BACKUP_LATEST = BACKUP_PREFIX + 'latest.json';
+export function backupDayKey(dateStr) {
+  return BACKUP_PREFIX + dateStr + '.json';
+}
+
 // One weekly weight plan per week: 'fitness/week/<Monday YYYY-MM-DD>.json'.
 export function weekKey(weekStart) {
   return 'fitness/week/' + weekStart + '.json';
@@ -23,6 +30,13 @@ var memoryStore = {
   },
   async setJSON(key, value) {
     memoryMap.set(key, JSON.stringify(value));
+  },
+  // Keys starting with prefix, sorted ascending.
+  async listKeys(prefix) {
+    return Array.from(memoryMap.keys()).filter(function (k) { return k.indexOf(prefix) === 0; }).sort();
+  },
+  async deleteKeys(keys) {
+    keys.forEach(function (k) { memoryMap.delete(k); });
   }
 };
 
@@ -43,6 +57,22 @@ var blobStore = {
       addRandomSuffix: false,
       contentType: 'application/json'
     });
+  },
+  // Pathnames starting with prefix, sorted ascending (follows list() pagination).
+  async listKeys(prefix) {
+    var blob = await import('@vercel/blob');
+    var keys = [], cursor;
+    do {
+      var page = await blob.list({ prefix: prefix, cursor: cursor });
+      page.blobs.forEach(function (b) { keys.push(b.pathname); });
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return keys.sort();
+  },
+  async deleteKeys(keys) {
+    if (!keys.length) return;
+    var blob = await import('@vercel/blob');
+    await blob.del(keys);
   }
 };
 

@@ -1,0 +1,61 @@
+/* css/more.css — 더보기 · 1RM 목록 · Claude 연결 시트 · 프로필 · 초기화 확인 (시안 A 토큰) */
+.more .list + .sec-h, .more .sec-h { margin-top: 24px; }
+.app-footer { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 28px; }
+
+/* 입력칸(연결 코드·프로필) */
+.api-key-input {
+  width: 100%;
+  min-height: 52px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-inner);
+  padding: 0 16px;
+  color: var(--text);
+  font-size: 16px;
+  font-family: var(--font-ko);
+  outline: none;
+}
+.api-key-input::placeholder { color: var(--text-muted); }
+.api-key-input:focus { border-color: var(--text-muted); }
+
+/* 전체화면 머리(1RM 목록) */
+.coach-header {
+  /* .pt-12 와 같은 규칙 — 이 헤더도 화면 맨 위에서 시작하므로 상태바를 피해야 한다.
+     한쪽만 보정하면 탭 화면과 오버레이 화면 사이에서 상단이 튄다. */
+  padding: calc(48px + env(safe-area-inset-top, 0px)) 12px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.coach-header-info { flex: 1; min-width: 0; }
+.review-detail-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--bg);
+  padding-bottom: 40px;
+}
+
+/* 1RM 목록 */
+.rm-title { font-size: 17px; font-weight: 700; }
+.rm-count { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+.rm-sec-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 600; color: var(--text-muted); margin: 22px 4px 8px; }
+.rm-row { min-height: 60px; }
+.rm-name { font-size: 15px; }
+.rm-val { flex: none; display: flex; align-items: baseline; gap: 2px; padding-right: 4px; }
+.rm-val .num { font-size: 22px; font-weight: 600; color: var(--text); }
+.rm-val small { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+
+/* Claude 연결 시트 — [지금 보내기] (저장 아래 조용한 단추) */
+.claude-send-btn { min-height: 52px; }
+
+/* 전체 초기화 확인 */
+.reset-confirm { text-align: center; margin-bottom: 20px; }
+.reset-confirm-ico { color: var(--danger); display: flex; justify-content: center; margin-bottom: 10px; }
+.reset-confirm .sheet-title { color: var(--danger); }
+.reset-confirm-sub { font-size: 14px; color: var(--text-muted); line-height: 1.6; margin-top: 6px; }
+.reset-confirm-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }

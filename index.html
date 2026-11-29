@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="헬스앱">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#F68460">
-<meta name="description" content="AI 기반 피트니스 코치 - 웨이트·유산소·기록 관리">
+<meta name="theme-color" content="#FF5A1F">
+<meta name="description" content="운동 기록 - 웨이트·유산소·기록 관리">
 
 <!-- PWA 매니페스트 -->
 <link rel="manifest" href="/manifest.json">
@@ -22,30 +22,50 @@
 
 <title>헬스앱</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<!-- 한글 웹폰트: 원티드 산스 한 벌 (split=쓰는 글자만 받아 가벼움, display swap 내장) -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 글꼴(시안 A): 한글 Pretendard 가변 동적 서브셋(쓰는 글자만 받음) · 숫자 Outfit 600·700 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&display=swap">
 <style>
 /* 부팅 스플래시 — CSS/JS 로드 전 흰 깜빡임 방지 + 브랜드 로고(오렌지 덤벨) */
-html,body{margin:0;padding:0;background:#201E1B}
-#boot-splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#201E1B;z-index:9999}
+html,body{margin:0;padding:0;background:#111215}
+#boot-splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#111215;z-index:9999}
 #boot-splash svg{width:104px;height:104px;animation:bootpulse 1.6s ease-in-out infinite}
-#boot-splash p{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;color:#EBE3D8;font-size:18px;font-weight:700;letter-spacing:.02em}
+#boot-splash p{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;color:#F3F3F1;font-size:18px;font-weight:700;letter-spacing:.02em}
 @keyframes bootpulse{0%,100%{opacity:.5;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#boot-splash svg{animation:none;opacity:1}}
 </style>
-<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="/css/workout.css">
+<link rel="stylesheet" href="/css/session.css">
+<link rel="stylesheet" href="/css/stats.css">
+<link rel="stylesheet" href="/css/more.css">
+<link rel="stylesheet" href="/css/cardio.css">
+<link rel="stylesheet" href="/css/mobility.css">
 </head>
 <body>
 <div id="app"><div id="boot-splash">
-<svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#F68460"><rect x="86" y="167" width="52" height="178" rx="4"/><rect x="143" y="192" width="47" height="128" rx="6"/><rect x="190" y="224" width="132" height="64" rx="20"/><rect x="322" y="192" width="47" height="128" rx="6"/><rect x="374" y="167" width="52" height="178" rx="4"/></g></svg>
+<svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#FF5A1F"><rect x="86" y="167" width="52" height="178" rx="4"/><rect x="143" y="192" width="47" height="128" rx="6"/><rect x="190" y="224" width="132" height="64" rx="20"/><rect x="322" y="192" width="47" height="128" rx="6"/><rect x="374" y="167" width="52" height="178" rx="4"/></g></svg>
 <p>헬스앱</p>
 </div></div>
 
+<script src="/js/icons.js"></script>
 <script src="/js/data.js"></script>
 <script src="/js/core.js"></script>
 <script src="/js/domain.js"></script>
 <script src="/js/bodymap.js"></script>
 <script src="/js/ai.js"></script>
-<script src="/js/screens.js"></script>
+<script src="/js/ui-base.js"></script>
+<script src="/js/screen-home.js"></script>
+<script src="/js/screen-workout.js"></script>
+<script src="/js/screen-session.js"></script>
+<script src="/js/screen-stats.js"></script>
+<script src="/js/screen-more.js"></script>
+<script src="/js/screen-cardio.js"></script>
+<script src="/js/screen-mobility.js"></script>
+<script src="/js/boot.js"></script>
 </body>
 </html>

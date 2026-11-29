@@ -1,7 +1,7 @@
 // 헬스앱 테스트 하네스 (zero-dependency)
 // 빌드/테스트 프레임워크가 없는 정적 앱을 Node `vm` + 최소 DOM 스텁으로 로드한다.
 // 분리 전: index.html 의 인라인 <script> 를 추출.
-// 분리 후: js/data.js, core.js, domain.js, ai.js, screens.js 를 로드 순서대로 결합.
+// 분리 후: js/*.js 를 JS_ORDER(= index.html <script> 순서) 대로 결합.
 // → 같은 테스트가 분리 전/후 양쪽에 그대로 돌아가며, 동작 회귀를 잡는다(골든 마스터).
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -9,7 +9,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const JS_ORDER = ['data', 'core', 'domain', 'bodymap', 'ai', 'screens'];
+// index.html 의 <script> 순서, service-worker.js CORE_ASSETS 와 같게 둔다.
+export const JS_ORDER = ['icons', 'data', 'core', 'domain', 'bodymap', 'ai',
+  'ui-base', 'screen-home', 'screen-workout', 'screen-session', 'screen-stats',
+  'screen-more', 'screen-cardio', 'screen-mobility', 'boot'];
+// 화면 파일(옛 js/screens.js 를 나눈 것) — 문구·디자인 규칙 시험이 이 목록을 본다.
+export const SCREEN_FILES = JS_ORDER.slice(JS_ORDER.indexOf('ui-base')).map((n) => `${n}.js`);
+// index.html 의 <link rel="stylesheet"> 순서.
+export const CSS_ORDER = ['tokens', 'base', 'home', 'workout', 'session', 'stats', 'more', 'cardio', 'mobility'];
+
+// 화면 파일 전체를 로드 순서대로 이어 붙인 글(옛 screens.js 한 파일 자리).
+export function readScreensSource() {
+  return SCREEN_FILES.map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+}
+
+// 앱 CSS 전체를 로드 순서대로 이어 붙인 글(옛 css/styles.css 한 파일 자리).
+export function readAppCss() {
+  return CSS_ORDER.map((n) => fs.readFileSync(path.join(ROOT, 'css', `${n}.css`), 'utf8')).join('\n');
+}
 
 // 앱 JS 소스를 가져온다. 분리됐으면 js/*.js, 아니면 index.html 인라인 스크립트.
 export function readAppSource() {

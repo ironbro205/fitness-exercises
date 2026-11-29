@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadApp, readAppSource } from './_harness.mjs';
+import { loadApp, readAppSource, readAppCss, readScreensSource, JS_ORDER, SCREEN_FILES } from './_harness.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const app = loadApp();
@@ -39,7 +39,7 @@ test("strict 모드 보존 — 각 스크립트가 'use strict'로 시작", () =
     return false;
   };
   if (readAppSource().mode === 'split') {
-    for (const f of ['data', 'core', 'domain', 'bodymap', 'ai', 'screens']) {
+    for (const f of JS_ORDER) {
       const src = fs.readFileSync(path.join(DIR, '..', 'js', `${f}.js`), 'utf8');
       assert.ok(firstStmtIsStrict(src), `js/${f}.js 는 'use strict'로 시작해야 함`);
     }
@@ -556,9 +556,11 @@ test('renderMore — 데이터 백업 섹션 + 마지막 백업 표시 + 오래�
   const fresh = loadApp();
   fresh.localStorage.removeItem('fitness_last_backup');
   const never = fresh.renderMore();
-  assert.ok(never.includes('내 데이터 · 백업'), '백업은 "내 데이터" 섹션 안에 있다(섹션 7→3 통합)');
+  assert.ok(never.includes('>백업</p>'), '백업 소제목 아래에 모은다');
   assert.ok(never.includes('exportData()') && never.includes('openBackupImport()'), '내보내기/가져오기 연결');
-  assert.ok(never.includes('마지막 백업') && never.includes('아직 백업한 적이 없어요'), '백업 이력 없음 표시');
+  assert.ok(never.includes('백업 파일을 만든 적이 없어요'), '백업 이력 없음 표시');
+  assert.ok(!never.includes('아직 백업한 적이 없어요'), '같은 사실을 줄 밑에 또 적지 않는다(고침 A)');
+  assert.equal((never.match(/backup-reminder|backup-dot|backup-hint/g) || []).length, 1, '백업 경고는 한 곳에서만');
   assert.ok(never.includes('backup-reminder'), '백업 이력이 없으면 리마인더 노출');
   // 'API 키 제외 안내' 단언은 설계서 결정 1(API 키 메뉴 삭제)로 뺐다.
 
@@ -583,7 +585,7 @@ test('renderMore — 껍데기 메뉴 7개 삭제 + 백업/프로필 반영', ()
   assert.ok(more.includes('내 1RM'), '내 1RM 유지');
   assert.ok(more.includes('openProfileEditModal'), '프로필 수정 진입');
   assert.ok(more.includes('openBackupImport'), '가져오기 연결');
-  assert.ok(more.includes('.json'), 'JSON 백업 안내');
+  assert.ok(more.includes('exportData()'), '백업 파일 저장 연결');
 });
 
 // 앱 자체 5주 사이클은 통째로 지웠다(docs/weekly-plan.md 결정 8) — 홈 맨 위는 '이번 주 계획' 카드.
@@ -611,8 +613,8 @@ test('묶음5 renderHome — 요약판: 코치카드/빠른입력/최근PR 제�
   assert.ok(!home.includes('최근 PR'), '홈 최근 PR 카드 제거(기록 탭으로)');
   // 유지 — 디자인 정돈에서 "이번 주 운동 N회 / 목표 주 N회" 숫자는 맨 위 카드와 같은 사실이라
   //        지웠다(감사 H1). 카드 자체(요일 박스)는 남아야 한다. (사이클 카드는 주간 계획 카드로 바뀌었다)
-  assert.ok(home.includes('이번 주') && home.includes('day-box'), '이번 주 요일 카드 유지');
-  assert.ok(home.includes('이번 주 계획'), '맨 위 이번 주 계획 카드 유지');
+  // 시안 A: 요일 박스 대신 이번 주 n/N 카드 + 부위별 세트 카드
+  assert.ok(home.includes('이번 주 계획이 없어요') && home.includes('이번 주 부위별 세트'), '이번 주 카드·부위별 세트 카드');
   assert.ok(!/이번 주 운동 *<\/p>/.test(home), '주간 횟수 숫자는 맨 위 카드 한 곳에만');
 });
 
@@ -627,19 +629,17 @@ test('묶음5 renderMore — 죽은 사이클 메뉴 2개 + 잘못된 모델 배
   // '기억 노트 메뉴 유지' 단언은 설계서 결정 7(기억 노트 삭제)로 뺐다.
 });
 
-test('묶음5 renderStats — 체지방 토글 제거, 핵심지표 카드 유지', () => {
+test('묶음5 renderStats — 체지방 토글·기간 단추 없이 시안 s5 구성 (3-다)', () => {
   const fresh = loadApp();
-  fresh.state.statsPeriod = 'all';
   fresh.state.chartView = 'weight';
   const stats = fresh.renderStats();
   assert.ok(!stats.includes('체지방'), '체지방 토글 제거(입력 경로 없음)');
   assert.ok(!stats.includes('toggleChartView'), '차트뷰 토글 버튼 제거');
-  assert.ok(!stats.includes(' 세션</p>'), '주간운동 제목의 중복 "N 세션" 배지 제거');
-  // 디자인 정돈: 큰 카드 3장 → 완료 화면과 같은 한 줄 3칸(stat-card)
-  assert.ok(stats.includes('stat-card') && !stats.includes('stat-mini-card'), '핵심지표는 한 줄 3칸');
+  // 3-다: 그래프는 8주 고정·달력은 월 넘기기라 기간(1주·1개월·3개월·전체) 단추가 거르는 것이 없다
+  assert.ok(!stats.includes('setStatsPeriod') && !stats.includes('period-tab'), '기간 단추 없음');
   assert.ok(!stats.includes('현재 사이클'), '사이클 카드는 홈에만(중복 제거)');
   assert.ok(!stats.includes('클릭하여'), "'클릭하여 …' 안내 삭제 — > 아이콘으로 충분");
-  assert.ok(stats.includes('PR 히스토리'), 'PR 히스토리 섹션 유지');
+  assert.ok(!stats.includes('prompt('), '체중 입력은 앱 시트');
 });
 
 test('묶음5 renderWorkoutComplete — 종목 전부 표시(죽은 더보기 제거) + 코치카드 제거', () => {
@@ -659,24 +659,27 @@ test('묶음5 renderWorkoutComplete — 종목 전부 표시(죽은 더보기 �
 // ── 묶음6-A: 디자인 토큰화 + 한글폰트(원티드 산스) + 옛 라틴폰트 제거 ──
 // CSS/HTML은 render 하네스가 실행하지 않으므로 파일 텍스트로 특성화한다.
 test('묶음6-A 디자인 토큰 — :root 색 토큰 정의 + var() 적용, 직접 hex 누수 없음', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.match(css, /:root\s*\{/, ':root 토큰 블록이 있어야 함');
-  assert.match(css, /--accent:\s*#F68460/i, '--accent 토큰(오렌지)이 정의돼야 함');
-  assert.match(css, /--accent-rgb:\s*246,\s*132,\s*96/i, '--accent-rgb 토큰(투명도용)이 정의돼야 함');
+  assert.match(css, /--accent:\s*#FF5A1F/i, '--accent 토큰(시안 A 주황)이 정의돼야 함');
+  assert.match(css, /--accent-rgb:\s*255,\s*90,\s*31/i, '--accent-rgb 토큰(투명도용)이 정의돼야 함');
   assert.ok(css.includes('var(--accent)'), 'var(--accent) 가 실제로 쓰여야 함');
   assert.ok(css.includes('rgba(var(--accent-rgb)'), '투명 액센트가 토큰화돼야 함');
   // 액센트 직접 hex 는 :root 정의 1곳만 남고 나머지는 토큰으로 치환됐어야 함(누수 가드)
-  const bareAccent = (css.match(/#F68460(?![0-9a-f])/gi) || []).length;
-  assert.ok(bareAccent <= 1, `#F68460 직접 사용은 토큰 정의 1곳만 허용 (현재 ${bareAccent})`);
+  const bareAccent = (css.match(/#FF5A1F(?![0-9a-f])/gi) || []).length;
+  assert.ok(bareAccent <= 1, `#FF5A1F 직접 사용은 토큰 정의 1곳만 허용 (현재 ${bareAccent})`);
   // 옛 형광 청록 값은 완전히 사라져야 함
   assert.ok(!/:\s*#00d4ff/i.test(css), '옛 청록 액센트 값이 남지 않아야 함');
 });
 
-test('묶음6-A 한글폰트 — index.html에 원티드 산스 로드, 폰트 토큰에 Wanted Sans, 옛 라틴폰트 제거', () => {
+test('시안 A 글꼴 — index.html에 Pretendard·Outfit 로드, 원티드 산스 제거, 숫자 클래스 .num', () => {
   const html = fs.readFileSync(path.join(DIR, '..', 'index.html'), 'utf8');
-  assert.match(html, /wanted-sans/i, 'index.html 이 원티드 산스 웹폰트를 로드해야 함');
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
-  assert.match(css, /--font:\s*[^;]*Wanted Sans/i, '폰트 토큰에 Wanted Sans 가 포함돼야 함');
+  assert.match(html, /pretendard@v1\.3\.9\/dist\/web\/variable\/pretendardvariable-dynamic-subset/i, 'Pretendard 가변 동적 서브셋');
+  assert.match(html, /family=Outfit:wght@600;700/, 'Outfit 600·700');
+  assert.ok(!/wanted-sans/i.test(html), '원티드 산스 링크 제거');
+  const css = readAppCss();
+  assert.match(css, /--font-ko:\s*[^;]*Pretendard/i, '한글 글꼴 토큰에 Pretendard');
+  assert.match(css, /\.num\s*\{[^}]*var\(--font-num\)[^}]*tabular-nums/, '.num = Outfit + tabular-nums');
   assert.ok(css.includes('var(--font-mono)'), '폰트도 토큰(var(--font-mono))으로 적용돼야 함');
   assert.ok(!/'Inter'/.test(css), '안 불러오던 Inter 선언이 제거돼야 함');
   assert.ok(!/Bebas Neue|Space Grotesk|JetBrains Mono/.test(html), '옛 라틴 전용 폰트 로드가 제거돼야 함');
@@ -691,7 +694,7 @@ test('묶음6-B renderMore — U 아바타 + 린매스 배지 + Built with scien
   assert.ok(!more.includes('린매스'), "무의미한 '린매스' 배지 제거");
   assert.ok(!more.includes('Built with science'), "'Built with science' 푸터 줄 제거");
   // 유지 (프로필 정보·목표·기존 푸터 브랜드는 남는다)
-  assert.ok(more.includes('사용자'), '프로필 이름 유지');
+  assert.ok(more.includes('내 정보') && more.includes('openProfileEditModal()'), '프로필 줄 유지');
   // '목표' 단언은 옛 기억 노트 메뉴 설명('…부상·선호·목표·일정')으로만 맞던 것이라 설계서 결정 7로 뺐다.
   assert.ok(more.includes('app-footer'), '앱 푸터 블록 유지');
   // 디자인 정돈: 영어 태그라인·브랜드 줄은 뺐다. 푸터에는 버전만 남는다.
@@ -701,7 +704,7 @@ test('묶음6-B renderMore — U 아바타 + 린매스 배지 + Built with scien
 
 // CSS/HTML은 render 하네스가 실행하지 않으므로 파일 텍스트로 특성화한다.
 test('묶음6-B 장식 CSS — 죽은 pulse/animate-pulse/status-dot/avatar-box 삭제', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.ok(!/@keyframes\s+pulse\b/.test(css), '죽은 @keyframes pulse(중복 포함) 제거');
   assert.ok(!/\.animate-pulse\b/.test(css), '안 쓰이는 .animate-pulse 제거');
   assert.ok(!/\.status-dot\b/.test(css), '안 쓰이는 헤더 .status-dot 제거');
@@ -712,7 +715,7 @@ test('묶음6-B 장식 CSS — 죽은 pulse/animate-pulse/status-dot/avatar-box 
 //    컨페티(색종이)는 디자인 정돈에서 뺐다 — 축하 연출은 화면당 하나(체크 아이콘 pop-in).
 // CSS는 render 하네스가 실행하지 않으므로 파일 텍스트로 특성화. (#app.innerHTML은 스텁이라 검사 불가 → CSS 규칙으로 가드)
 test('묶음6-C① 애니메이션 CSS — 진입/팝/축하 keyframes·규칙 정의', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.match(css, /@keyframes\s+screenRise\b/, '화면 진입 keyframe');
   assert.match(css, /\.screen-enter\s*>\s*\*/, '화면 진입은 자식 요소에만 적용(고정요소 보호)');
   assert.match(css, /@keyframes\s+popBounce\b/, '세트완료 pop keyframe');
@@ -725,7 +728,7 @@ test('묶음6-C① 애니메이션 CSS — 진입/팝/축하 keyframes·규칙 �
 });
 
 test('묶음6-C① 접근성 — prefers-reduced-motion에서 동작 끔', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   const m = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?\n\})/);
   assert.ok(m, 'prefers-reduced-motion 미디어 블록 존재');
   assert.match(m[1], /animation-duration:\s*0\.0*1m?s\s*!important/i, '애니메이션 사실상 제거');
@@ -753,7 +756,7 @@ test('묶음6-C① renderWorkoutComplete — 축하 연출은 첫 진입 1회만
 
 // ── 묶음6-C② : 핵심 시트 닫기 슬라이드 + 휴식 타이머 원형 링 + 종목 스와이프 방향 슬라이드 ──
 test('묶음6-C② 닫기 슬라이드 CSS — slideDown/fadeOut keyframes + .closing 규칙', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.match(css, /@keyframes\s+slideDown\b/, '닫기 슬라이드 keyframe');
   assert.match(css, /@keyframes\s+fadeOut\b/, '오버레이 페이드아웃 keyframe');
   assert.match(css, /\.sheet\.closing\b/, '시트 닫기 규칙');
@@ -770,17 +773,17 @@ test('묶음6-C② 닫기 슬라이드 CSS — slideDown/fadeOut keyframes + .cl
 test('묶음6-C② 닫기 슬라이드 — 핵심 시트 4종 dismiss가 공용 헬퍼 경유', () => {
   const app = loadApp();
   assert.equal(typeof app.animateSheetCloseThen, 'function', 'animateSheetCloseThen 전역 헬퍼 존재');
-  const screens = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const screens = readScreensSource();
   const calls = (screens.match(/animateSheetCloseThen\(function/g) || []).length;
   assert.ok(calls >= 4, '닫기 4종(상세시트·프로필·API키·초기화확인)이 헬퍼 사용 (현재 ' + calls + ')');
 });
 
 test('묶음6-C② 휴식 원형 링 + 종목 스와이프 슬라이드 — CSS/마크업 마커', () => {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.match(css, /\.rest-ring-fg\b/, '휴식 progress 링 클래스');
   assert.match(css, /@keyframes\s+exSlide(Next|Prev)\b/, '종목 슬라이드 keyframe');
   assert.match(css, /\.ex-slide-(next|prev)\b/, '종목 슬라이드 클래스');
-  const screens = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const screens = readScreensSource();
   assert.ok(screens.includes('rest-ring-fg'), '휴식 링 SVG 마크업');
   assert.ok(screens.includes("getElementById('rest-ring-fg')"), '휴식 링이 부분 갱신 경로(시트 열림 중)에서도 갱신됨');
   assert.ok(screens.includes('ex-slide-') || screens.includes("'ex-slide-'"), '종목 슬라이드 클래스 적용');
@@ -900,8 +903,12 @@ test('묶음6-D 탭 방문순서 — setTab이 스택 기록, navBack은 직전 
   assert.equal(s.currentTab, 'home');
 
   // 같은 탭 연속 진입은 중복 push 안 함
-  a.setTab('running'); a.setTab('running');
-  assert.deepEqual(plain(s._navTabStack), ['home', 'running']);
+  a.setTab('more'); a.setTab('more');
+  assert.deepEqual(plain(s._navTabStack), ['home', 'more']);
+  // 러닝 탭은 없다 — 'running' 이 오면 운동 탭으로
+  a.setTab('running');
+  assert.equal(s.currentTab, 'workout');
+  assert.deepEqual(plain(s._navTabStack), ['home', 'more', 'workout']);
   // 홈으로 가면 스택 리셋(루트 정규화)
   a.setTab('home');
   assert.deepEqual(plain(s._navTabStack), ['home']);
@@ -919,7 +926,7 @@ test('묶음6-D 루트 종료 — 홈에서 뒤로는 바로 종료 허용(흡�
 });
 
 test('묶음6-D 뒤로가기 배선 — popstate 리스너 + 부팅 트랩(ensureBackTrap) + 핵심 함수', () => {
-  const screens = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const screens = readScreensSource();
   assert.match(screens, /addEventListener\(\s*['"]popstate['"]/, 'popstate 리스너 등록');
   assert.ok(screens.includes('function ensureBackTrap'), '트랩 확보 함수(ensureBackTrap) 정의');
   assert.match(screens, /ensureBackTrap\(\)/, '부팅 시 트랩 확보 호출');
@@ -1392,7 +1399,7 @@ test('2단계 — 종목 줄을 누르면 편집 시트가 화면에 실제로 �
 
   // 종목 고르기도 같은 화면에 붙어야 한다
   a.exerciseEditSwap();
-  assert.ok(a.renderWorkoutStep2().includes('종목 바꾸기'), '종목 고르기 시트가 2단계에 안 붙었다');
+  assert.ok(a.renderWorkoutStep2().includes('종목 교체'), '종목 고르기 시트가 2단계에 안 붙었다');
   a.closeExerciseSwap();
 });
 
@@ -1435,7 +1442,7 @@ test('오늘의 추천 — 홈·운동 탭 어디에도 남아 있지 않다', (
 
   // 이 변경의 근거는 '화면에 안 쓰는 값을 하루 한 번 API 로 받으면 요금만 나간다' 였다.
   // 마크업만 보면 renderHome 이 다시 배경 로드를 부르기 시작해도 이 테스트가 조용히 통과한다.
-  const src = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const src = readScreensSource();
   const homeSrc = src.slice(src.indexOf('function renderHome()'), src.indexOf('function renderWorkout()'));
   assert.ok(!/^\s*[^/\n]*loadAIRecommendationIfNeeded\s*\(/m.test(homeSrc),
     '홈이 다시 오늘의 추천을 배경에서 불러온다 — 화면에 안 쓰는 값이라 요금만 나간다');
@@ -1645,7 +1652,7 @@ test('처방 줄 휴식 — 사용자가 정한 값만 세트법 기본값을 �
 });
 
 test('스와이프 가드 — 시트가 떠 있으면 뒤 종목이 넘어가지 않는다', () => {
-  const src = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const src = readScreensSource();
   const handler = src.slice(src.indexOf("document.addEventListener('touchend'"));
   const body = handler.slice(0, handler.indexOf('var touch = e.changedTouches[0]'));
   // 시트를 새로 만들면 이 목록에도 넣어야 한다 — 안 넣으면 시트 위 스와이프가 뒤 종목을 넘긴다
@@ -1681,7 +1688,8 @@ test('운동 중 화면 — 자극 부위·지난 기록은 버튼이고, 인체
   assert.equal(a.buildLastRecordSheetHtml(a.state.activeSession.exercises[0]), '', '닫혀 있을 땐 아무것도 안 그린다');
   a.state.lastRecordOpen = true;
   const sheet = a.buildLastRecordSheetHtml(a.state.activeSession.exercises[0]);
-  assert.ok(sheet.includes('sheet-overlay') && sheet.includes('40kg × 4회, 30kg × 10회'), '지난 기록 시트: ' + sheet.slice(0, 120));
+  // 묶음마다 줄바꿈 없는 span 으로 감싸므로 태그를 걷어내고 글자를 본다
+  assert.ok(sheet.includes('sheet-overlay') && sheet.replace(/<[^>]+>/g, '').includes('40kg × 4회 / 30kg × 10회'), '지난 기록 시트: ' + sheet.slice(0, 120));
 
   // 뒤로가기가 시트만 닫아야 한다 — 등록을 빼먹으면 운동이 통째로 끝난다
   assert.equal(a.getTopLayer(), 'lastRecord');
@@ -1746,14 +1754,14 @@ test('휴식 표기 — 화면의 "휴식 N초" 가 실제로 걸릴 값과 같�
 // 40kg 를 10회 든 것처럼 읽혔다. 무게가 바뀌면 무게째로 끊어 적는다.
 test('formatSetsSummary — 무게가 바뀌면 무게째로 끊어 적는다', () => {
   const f = app.formatSetsSummary;
-  assert.equal(f([{ weight: 60, reps: 8 }, { weight: 60, reps: 8 }, { weight: 60, reps: 8 }]), '60kg × 8·8·8회');
-  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 30, reps: 10 }]), '40kg × 4회, 30kg × 10회');
-  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 40, reps: 3 }, { weight: 30, reps: 10 }]), '40kg × 4·3회, 30kg × 10회');
-  assert.equal(f([{ weight: 30, reps: 10 }, { weight: 40, reps: 8 }]), '30kg × 10회, 40kg × 8회', '순서를 지켜야 피라미드가 피라미드로 읽힌다');
-  assert.equal(f([{ weight: null, reps: 8 }, { weight: null, reps: 7 }]), '8·7회', '맨몸은 kg 을 적지 않는다');
-  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 30, reps: 10 }], { unitPrefix: '보조 ' }), '보조 40kg × 4회, 30kg × 10회',
+  assert.equal(f([{ weight: 60, reps: 8 }, { weight: 60, reps: 8 }, { weight: 60, reps: 8 }]), '60kg × 8, 8, 8회');
+  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 30, reps: 10 }]), '40kg × 4회 / 30kg × 10회');
+  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 40, reps: 3 }, { weight: 30, reps: 10 }]), '40kg × 4, 3회 / 30kg × 10회');
+  assert.equal(f([{ weight: 30, reps: 10 }, { weight: 40, reps: 8 }]), '30kg × 10회 / 40kg × 8회', '순서를 지켜야 피라미드가 피라미드로 읽힌다');
+  assert.equal(f([{ weight: null, reps: 8 }, { weight: null, reps: 7 }]), '8, 7회', '맨몸은 kg 을 적지 않는다');
+  assert.equal(f([{ weight: 40, reps: 4 }, { weight: 30, reps: 10 }], { unitPrefix: '보조 ' }), '보조 40kg × 4회 / 30kg × 10회',
     '어시스트 접두는 맨 앞에 한 번만');
-  assert.equal(f([{ weight: 50, reps: 8 }, { weight: 45, reps: 8 }, { weight: 40, reps: 8 }], { maxGroups: 2 }), '50kg × 8회, 45kg × 8회 …');
+  assert.equal(f([{ weight: 50, reps: 8 }, { weight: 45, reps: 8 }, { weight: 40, reps: 8 }], { maxGroups: 2 }), '50kg × 8회 / 45kg × 8회 …');
   assert.equal(f([]), '');
   assert.equal(f(null), '');
   assert.equal(f([{ weight: 60, reps: 0 }]), '', '횟수가 없는 세트는 적을 게 없다');
@@ -1762,9 +1770,9 @@ test('formatSetsSummary — 무게가 바뀌면 무게째로 끊어 적는다', 
 test('loggedExerciseSets — 신형 setsDetail·구형 weights/reps 둘 다 되살린다', () => {
   const g = app.loggedExerciseSets;
   const detail = [{ weight: 40, reps: 4, isWarmup: false }, { weight: 20, reps: 10, isWarmup: true }, { weight: 30, reps: 10, isWarmup: false }];
-  assert.equal(app.formatSetsSummary(g({ setsDetail: detail })), '40kg × 4회, 30kg × 10회', '워밍업은 빼고 센다');
-  assert.equal(app.formatSetsSummary(g({ weights: [40, 30], reps: [4, 10] })), '40kg × 4회, 30kg × 10회', '구형 기록도 짝지어 되살린다');
-  assert.equal(app.formatSetsSummary(g({ maxWeight: 60, reps: [8, 8] })), '60kg × 8·8회', '마지막 폴백');
+  assert.equal(app.formatSetsSummary(g({ setsDetail: detail })), '40kg × 4회 / 30kg × 10회', '워밍업은 빼고 센다');
+  assert.equal(app.formatSetsSummary(g({ weights: [40, 30], reps: [4, 10] })), '40kg × 4회 / 30kg × 10회', '구형 기록도 짝지어 되살린다');
+  assert.equal(app.formatSetsSummary(g({ maxWeight: 60, reps: [8, 8] })), '60kg × 8, 8회', '마지막 폴백');
   assert.equal(app.formatSetsSummary(g(null)), '');
 });
 
@@ -1779,7 +1787,7 @@ test('지난 기록 — 운동 중 화면·완료 화면·코치 컨텍스트가
     sessionName: 'PULL', sessionKr: 'PULL', duration: 45, sets: 2, completed: true, exercises: [logged] }];
   a.storage.set(a.KEYS.WORKOUT_LOG, a.state.data.workoutLog);
 
-  const WANT = '40kg × 4회, 30kg × 10회';
+  const WANT = '40kg × 4회 / 30kg × 10회';
 
   a.startSession('pull');
   a.state.activeSession.exercises[0].name = '랫 풀 다운';
@@ -1789,14 +1797,15 @@ test('지난 기록 — 운동 중 화면·완료 화면·코치 컨텍스트가
   assert.ok(session.includes('openLastRecord()'), '[지난 기록] 버튼이 없다');
   assert.ok(!/지난 기록 40kg/.test(session), '카드가 버튼과 같은 사실을 또 적고 있다');
   a.state.lastRecordOpen = true;
-  assert.ok(a.buildLastRecordSheetHtml(a.state.activeSession.exercises[0]).includes(WANT), '지난 기록 시트');
+  const textOf = (html) => html.replace(/<[^>]+>/g, '');   // 묶음마다 nowrap span 으로 감싼다 — 글자만 비교
+  assert.ok(textOf(a.buildLastRecordSheetHtml(a.state.activeSession.exercises[0])).includes(WANT), '지난 기록 시트');
   assert.ok(!/40kg × 4·10회/.test(a.buildLastRecordSheetHtml(a.state.activeSession.exercises[0])),
     '대표 무게 하나로 접힌 옛 표기가 남아 있다');
   a.state.lastRecordOpen = false;
 
   a.state.completedSession = { workoutId: 'x', sessionName: 'PULL', sessionType: 'pull', duration: 45,
     exerciseCount: 1, setCount: 2, newPRs: [], date: new Date(), exercises: [logged] };
-  assert.ok(a.renderWorkoutComplete().includes(WANT), '완료 화면');
+  assert.ok(textOf(a.renderWorkoutComplete()).includes(WANT), '완료 화면');
   // 코치 컨텍스트(buildSessionChatContext) 단언은 설계서 결정 8(운동 중 채팅 삭제)로 뺐다.
 });
 
@@ -2054,7 +2063,7 @@ test('XSS 회귀 — Claude 연결 코드 칸 · Claude 계획의 title·note·�
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
 
 test('디자인 규칙 — 화면 코드(screens/bodymap)에 이모지가 없다', () => {
-  for (const f of ['screens.js', 'bodymap.js']) {
+  for (const f of [...SCREEN_FILES, 'bodymap.js']) {
     const src = fs.readFileSync(path.join(DIR, '..', 'js', f), 'utf8');
     const hits = src.split('\n')
       .map((line, i) => ({ line, n: i + 1 }))
@@ -2067,7 +2076,7 @@ test('디자인 규칙 — 화면 코드(screens/bodymap)에 이모지가 없다
 
 test('디자인 규칙 — UI 문자열에 색을 직접 적지 않는다(토큰만)', () => {
   const HEX = /#[0-9a-fA-F]{6}\b/g;
-  for (const f of ['screens.js', 'domain.js', 'core.js', 'bodymap.js']) {
+  for (const f of [...SCREEN_FILES, 'domain.js', 'core.js', 'bodymap.js']) {
     const src = fs.readFileSync(path.join(DIR, '..', 'js', f), 'utf8');
     const bad = src.split('\n')
       .map((line, i) => ({ line, n: i + 1 }))
@@ -2077,7 +2086,7 @@ test('디자인 규칙 — UI 문자열에 색을 직접 적지 않는다(토큰
       'JS 에 색을 직접 적었다 — var(--accent/--warn/--danger/--success/--purple) 를 쓴다');
   }
   // CSS 도 :root 토큰 정의 블록 밖에서는 상태색을 직접 적지 않는다
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   const afterRoot = css.slice(css.indexOf('}', css.indexOf(':root')) + 1);
   for (const hex of ['#fbbf24', '#ef4444', '#22c55e', '#a78bfa', '#34d399', '#10b981', '#f472b6', '#f87171']) {
     assert.ok(!afterRoot.toLowerCase().includes(hex), `CSS 본문에 상태색 ${hex} 가 직접 적혀 있다`);
@@ -2085,7 +2094,7 @@ test('디자인 규칙 — UI 문자열에 색을 직접 적지 않는다(토큰
 });
 
 test('디자인 규칙 — 잔글씨 하한 11px (탭바·단위 첨자만 예외)', () => {
-  const screens = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const screens = readScreensSource();
   assert.ok(!screens.includes('text-[9px]'), '9px 잔글씨는 쓰지 않는다');
   // 10px 은 큰 숫자 옆 단위 첨자(kg/%)에만 남는다 — 문단·라벨에는 쓰지 않는다.
   const tenPx = screens.split('\n').filter((l) => l.includes('text-[10px]'));
@@ -2093,7 +2102,7 @@ test('디자인 규칙 — 잔글씨 하한 11px (탭바·단위 첨자만 예�
     assert.match(l, /text-\[10px\][^>]*">\s*(kg|%|보조)/,
       '10px 은 단위 첨자에만 허용된다: ' + l.trim().slice(0, 100));
   }
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8');
+  const css = readAppCss();
   assert.ok(!/font-size:\s*9px/.test(css), 'CSS 에도 9px 글씨가 남으면 안 된다');
 });
 
@@ -2108,7 +2117,7 @@ test('디자인 규칙 — 잔글씨 하한 11px (탭바·단위 첨자만 예�
 //      그래서 이 검사는 백슬래시를 풀지 않고 **HTML 에 적힌 그대로** 비교한다.
 function usedClassTokens() {
   const out = [];
-  for (const file of ['screens', 'core', 'bodymap']) {
+  for (const file of [...SCREEN_FILES.map((f) => f.replace(/\.js$/, '')), 'core', 'bodymap']) {
     const src = fs.readFileSync(path.join(DIR, '..', 'js', `${file}.js`), 'utf8');
     src.split('\n').forEach((line, i) => {
       for (const m of line.matchAll(/class="([^"]*)"/g)) {
@@ -2130,7 +2139,7 @@ function usedClassTokens() {
 }
 
 function definedClassNames() {
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8')
+  const css = readAppCss()
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const names = new Set();
   for (const [, selector] of css.matchAll(/([^{}]+)\{/g)) {
@@ -2163,7 +2172,7 @@ test('디자인 규칙 — 화면이 쓰는 유틸 클래스가 CSS 에 전부 �
 test('디자인 규칙 — 최상단 여백이 전부 상태바(safe-area)를 피한다', () => {
   const html = fs.readFileSync(path.join(DIR, '..', 'index.html'), 'utf8');
   if (!/viewport-fit=cover/.test(html)) return;   // cover 를 안 쓰면 해당 없음
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8')
+  const css = readAppCss()
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const bare = [];
   for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -2186,7 +2195,8 @@ test('디자인 규칙 — 화면 이름은 탭바에만 있고 한국어다', (
     assert.ok(!/<h1[^>]*>(홈|오늘 운동|러닝|기록|더보기)</.test(html), tab + ' 화면에 큰 제목이 남아 있다');
   }
   const bar = fresh.renderTabbar();
-  ['홈', '운동', '러닝', '기록', '더보기'].forEach((l) => assert.ok(bar.includes('>' + l + '<'), '탭바 라벨: ' + l));
+  ['홈', '운동', '기록', '더보기'].forEach((l) => assert.ok(bar.includes('>' + l + '<'), '탭바 라벨: ' + l));
+  assert.ok(!bar.includes('>러닝<') && (bar.match(/class="tab[ "]/g) || []).length === 4, '탭 4개(러닝 탭 없음)');
   ['HOME', 'STATS', 'MORE'].forEach((l) => assert.ok(!bar.includes(l), '탭바에 영어 라벨이 남아 있다: ' + l));
 });
 
@@ -2198,7 +2208,7 @@ test('디자인 규칙 — 화면 이름은 탭바에만 있고 한국어다', (
 //  · js/ai.js 전체와 data.js 의 COACH_KNOWLEDGE 는 AI 에게 보내는 프롬프트라 규칙 예외다(CLAUDE.md).
 //  · data.js 의 화면용 표(MOBILITY_DRILLS·SET_SCHEMES)는 각자 전용 검사가 이미 있다
 //    (tests/mobility.test.mjs · tests/set-schemes.test.mjs) → 여기서 또 보지 않는다.
-const COPY_FILES = ['screens.js', 'core.js', 'bodymap.js', 'domain.js'];
+const COPY_FILES = [...SCREEN_FILES, 'core.js', 'bodymap.js', 'domain.js'];
 const HANGUL_RE = /[가-힣]/;
 
 // 줄 끝 주석을 떼어낸 코드 부분. 문자열 안의 '//' 는 주석이 아니므로 따옴표 상태를 따라간다
@@ -2261,6 +2271,59 @@ test('디자인 규칙 — 화면 문구에 느낌표를 쓰지 않는다 (칭�
   assert.deepEqual(bad, [], '느낌표는 쓰지 않는다 — "3세트 완료" 처럼 사실로 적는다');
 });
 
+// 줄표(— –)는 화면 어디에도 쓰지 않는다 — 문장은 마침표·쉼표·두 문장으로. 빈 값 자리 표시('—')도 포함한다.
+// 그래서 한글이 없는 리터럴까지, 작은·큰따옴표 모두 본다(data.js 의 화면 표 포함). 주석은 사람이 읽는 메모라 뺀다.
+test('디자인 규칙 — 화면 문자열에 줄표(— –)를 쓰지 않는다 (마침표·쉼표로)', () => {
+  const bad = [];
+  for (const f of [...COPY_FILES, 'data.js']) {
+    const lines = fs.readFileSync(path.join(DIR, '..', 'js', f), 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      const t = line.trim();
+      if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+      const code = codeOf(line);
+      const singles = code.match(/'(?:[^'\\]|\\.)*'/g) || [];
+      const doubles = code.replace(/'(?:[^'\\]|\\.)*'/g, "''").match(/"(?:[^"\\]|\\.)*"/g) || [];
+      singles.concat(doubles).forEach((q) => { if (/[\u2014\u2013]/.test(q)) bad.push(`js/${f}:${i + 1}  ${q.slice(0, 70)}`); });
+    });
+  }
+  assert.deepEqual(bad, [], '줄표 대신 마침표·쉼표·두 문장으로 쓴다');
+});
+
+// 화면 한 줄에 가운뎃점(·)은 1개까지 — 나열은 쉼표로(「10, 9, 8회」). 한 소스 줄에서 이어 붙이는 리터럴의
+// 가운뎃점을 모두 센다(「part + ' · ' + tag + ' · ' + hint」 꼴도 잡힌다). indexOf·split 같은 찾기 인자는 화면 글이 아니라 뺀다.
+// join(' · ') 처럼 실행 중에 조립되는 줄은 여기서 못 본다 — 렌더 결과로 확인한다.
+test('디자인 규칙 — 화면 한 줄에 가운뎃점(·)은 1개까지 (나열은 쉼표로)', () => {
+  const bad = [];
+  for (const f of COPY_FILES) {
+    const lines = fs.readFileSync(path.join(DIR, '..', 'js', f), 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      const t = line.trim();
+      if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
+      const code = codeOf(line);
+      let dots = 0;
+      const re = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+      let m;
+      while ((m = re.exec(code))) {
+        if (/\b(?:indexOf|lastIndexOf|includes|split|startsWith|endsWith)\(\s*$/.test(code.slice(0, m.index))) continue;
+        dots += (m[0].match(/·/g) || []).length;
+      }
+      if (dots >= 2) bad.push(`js/${f}:${i + 1}  ${t.slice(0, 80)}`);
+    });
+  }
+  assert.deepEqual(bad, [], '한 줄에 가운뎃점이 2개 이상이다 — 나열은 쉼표로 쓴다');
+});
+
+test('조사 — josa 가 받침을 보고 고른다 (「을(를)」 같은 겹친 표기 금지)', () => {
+  assert.equal(app.josa('해머 체스트 프레스', '을', '를'), '를');
+  assert.equal(app.josa('레그 컬', '을', '를'), '을');
+  assert.equal(app.josa('레그 컬', '으로', '로'), '로', 'ㄹ 받침은 「로」');
+  assert.equal(app.josa('바벨 스쿼트', '과', '와'), '와');
+  assert.equal(app.josa('“핵 스쿼트 머신”', '이', '가'), '이', '닫는 따옴표는 건너뛰고 본다');
+  assert.equal(app.josa('드롭세트', '이에요', '예요'), '예요');
+  const bad = uiLiterals().filter(({ str }) => /[을이은와과]\([를가는과와]\)|\(으\)로/.test(str)).map(({ where, str }) => `${where}  ${str.slice(0, 60)}`);
+  assert.deepEqual(bad, [], '겹친 조사 표기 대신 josa() 를 쓴다');
+});
+
 test('디자인 규칙 — 화면 문구는 한 문장 40자 이내', () => {
   const bad = [];
   for (const { where, str } of uiLiterals()) {
@@ -2294,31 +2357,21 @@ test('기록 정렬 — 최신이 위. 기록이 표시 개수(10)를 넘어도 
   const N = 12;
   const dates = [];
   for (let i = 0; i < N; i++) dates.push('2026-08-' + String(i + 1).padStart(2, '0'));   // 08-01 … 08-12
-  const newest = dates[N - 1];
-  const oldest = dates[0];
   fresh.state.data.workoutLog = dates.slice().reverse().map((d, i) => mk(d, 'S' + i));   // 저장 순서 = 최신 먼저
   fresh.state.data.bodyLog = [];        // 체중 기록도 날짜를 찍는다 → 운동 기록만 보도록 비운다
-  fresh.state.data.personalRecords = [];
-  fresh.state.statsPeriod = 'all';
+  fresh.state.data.cardioLog = [];
 
-  // '운동 기록' 카드부터 끝까지만 본다 (위쪽 카드의 날짜가 섞이면 검사가 헛돈다)
+  // '최근 운동' 목록부터 끝까지만 본다 (위쪽 달력의 날짜가 섞이면 검사가 헛돈다)
   const full = fresh.renderStats();
-  const cardStart = full.indexOf('운동 기록');
-  assert.ok(cardStart > 0, '운동 기록 카드가 안 그려졌다 — 이 검사가 헛돌고 있다');
+  const cardStart = full.indexOf('최근 운동');
+  assert.ok(cardStart > 0, '최근 운동 목록이 안 그려졌다 — 이 검사가 헛돌고 있다');
   const stats = full.slice(cardStart);
-
-  assert.ok(stats.includes(newest), '최신 기록(' + newest + ')이 목록에 있어야 한다');
-  assert.ok(!stats.includes(oldest), '10개를 넘으면 가장 오래된 기록(' + oldest + ')은 잘려야 한다');
-  // 실제로 그려진 날짜만 뽑아 내림차순인지 본다 (indexOf 비교는 한쪽이 없어도 통과해 버린다)
-  const shown = (stats.match(/2026-08-\d\d/g) || []).filter((d) => dates.includes(d));
-  const uniq = shown.filter((d, i) => shown.indexOf(d) === i);
-  assert.equal(uniq.length, 10, '기록 탭은 최근 10개만 보여준다: ' + uniq.join(','));
-  assert.deepEqual(uniq, uniq.slice().sort().reverse(), '그려진 순서가 날짜 내림차순이 아니다: ' + uniq.join(','));
-  assert.equal(uniq[0], newest, '맨 위가 최신이어야 한다');
+  assert.ok(stats.includes('>8월 12일 '), '최신 기록(8월 12일)이 목록에 있어야 한다');
+  assert.ok(!stats.includes('>8월 1일 ') && !stats.includes('>8월 2일 '), '10개를 넘으면 가장 오래된 기록은 잘려야 한다');
+  assert.ok(stats.indexOf('>8월 12일 ') < stats.indexOf('>8월 11일 '), '최신이 위');
+  assert.ok(stats.includes('showMoreRecentWorkouts()'), '나머지는 더 보기로');
 });
 
-// 2단계는 "오늘 뭘 할지"만 보여 준다 — AI 분석 완료 배지 · 다시 분석 아이콘 · 단계 표시 ·
-// 큰 부위명 · 헤드라인 · 주의사항 박스는 전부 걷었다(사용자 결정). 다시 새어 들어오면 잡는다.
 test('2단계 — 종목 목록 위에 설명 카드가 없다', () => {
   const fresh = loadApp();
   fresh.state.workoutWizardStep = 2;
@@ -2335,15 +2388,16 @@ test('2단계 — 종목 목록 위에 설명 카드가 없다', () => {
     assert.ok(!html.includes(gone), '2단계에 아직 남아 있다: ' + gone);
   });
   assert.ok(!html.includes('가슴 상부 보충'), '헤드라인이 남아 있다');
-  assert.ok(!html.includes('이번 주 인클라인만'), 'AI 가 왜 골랐는지(note)는 화면에 적지 않는다');
+  // 사용자 결정 3(2026-11-29): 종목 메모(ex.note)는 종목 이름 아래 한 줄로 보인다.
+  assert.ok(html.includes('routine-ex-note">이번 주 인클라인만'), '종목 메모가 이름 아래 한 줄로 보인다');
 
   // 남아야 하는 것: 요약 한 줄 · 종목명 · 처방 · 편집 입구
   // 세트 합계는 저장된 routine.totalSets 가 아니라 **아래 목록이 실제로 적을 세트**에서 온다 —
   // 같은 화면의 편집 시트에서 세트를 늘려도 헤더가 따라오게 하려면 출처가 하나여야 한다.
   const planSets = fresh.getRoutinePreviewPlan(fresh.state.generatedRoutine.exercises[0])
     .sets.filter((st) => !st.isWarmup && !fresh.isSetExtension(st)).length;
-  assert.ok(html.includes('1종목 · ' + planSets + '세트 · 55분'),
-    '요약 한 줄이 실제 세트 수와 다르다: ' + (html.match(/\d+종목[^<]*/) || [])[0]);
+  assert.ok(html.includes('<span class="num">1</span>종목') && html.includes('본 세트<span class="num">' + planSets + '</span>'),
+    '숫자 줄이 실제 세트 수와 다르다: ' + (html.match(/wk-stats.*?<\/div>/) || [])[0]);
   assert.ok(html.includes('머신 체스트 프레스'));
   assert.ok(/60kg × 8~10회 × 3세트/.test(html), '처방 줄이 없다: ' + (html.match(/routine-ex-prescription[^<]*<[^>]*>([^<]*)/) || [])[1]);
   assert.ok(html.includes("openExerciseEdit('preview', 0)"), '종목 줄이 편집 시트를 열지 않는다');
@@ -2359,7 +2413,8 @@ test('없는 탭 id — 빈 화면 대신 홈으로 되돌린다', () => {
 test('문서 — CLAUDE.md·QA 체크리스트가 실제 탭 구성과 맞는다', () => {
   const md = fs.readFileSync(path.join(DIR, '..', 'CLAUDE.md'), 'utf8');
   const qa = fs.readFileSync(path.join(DIR, '..', '.claude', 'QA_CHECKLIST.md'), 'utf8');
-  assert.ok(md.includes('홈 · 운동 · 러닝 · 기록 · 더보기'), 'CLAUDE.md 가 실제 5개 탭을 적어야 한다');
+  // 2026-11-29 사용자 결정 1: 러닝 탭을 운동 탭 안으로 옮겨 탭은 4개(옛 기대 '홈 · 운동 · 러닝 · 기록 · 더보기')
+  assert.ok(md.includes('홈 · 운동 · 기록 · 더보기'), 'CLAUDE.md 가 실제 4개 탭을 적어야 한다');
   assert.ok(!/`fuel`/.test(md), "CLAUDE.md 에 없는 탭 id('fuel')가 남아 있다");
   assert.ok(!qa.includes('연료'), 'QA 체크리스트에 없는 탭(연료)이 남아 있다');
 });
@@ -2380,8 +2435,9 @@ function step2Lines(routine, part) {
   fresh.state.routineLoading = false;
   fresh.state.generatedRoutine = routine;
   const html = fresh.renderWorkoutStep2();
+  // 처방은 두 줄까지(둘째 줄 = 워밍업 · 휴식) — 종목 칸 끝(</div>)까지를 한 종목 처방으로 본다.
   const lines = html.split('<p class="routine-ex-prescription">').slice(1)
-    .map((s) => s.slice(0, s.indexOf('</p>')));
+    .map((s) => s.slice(0, s.indexOf('</div>')));
   return { app: fresh, html, lines };
 }
 
@@ -2409,7 +2465,7 @@ test('처방 한 줄 — 종목마다 자기 줄을 갖고, 단위가 붙어 머
     assert.ok(/\d+kg/.test(line), '무게에 단위가 없다 — ' + where);
     assert.ok(/\d+(~\d+)?회/.test(line), '반복에 단위가 없다 — ' + where);
     assert.ok(/3세트/.test(line), '세트 수가 없다 — ' + where);
-    assert.ok(/휴식 [\d.]+(~[\d.]+)?분/.test(line), '휴식이 없다 — ' + where);
+    assert.ok(/휴식 \d+(분|초)/.test(line), '휴식이 없다 — ' + where);
     // 범위는 물결로 적는다 — '5-8' 은 뺄셈으로 읽힌다
     assert.ok(!/\d-\d/.test(line), "범위에 '-' 가 남아 있다 — " + where);
   });
@@ -2439,7 +2495,7 @@ test('처방 한 줄 — 값은 [시작] 이 실제로 만들 세트에서 온�
   fresh.state.generatedRoutine = { bodyPart: 'push', headline: 'x', duration: 50, totalSets: 3,
     intensity: 'moderate', reason: '', caution: '', exercises: [ex] };
   const line = fresh.renderWorkoutStep2()
-    .split('<p class="routine-ex-prescription">')[1].split('</p>')[0];
+    .split('<p class="routine-ex-prescription">')[1].split('</div>')[0];
 
   assert.ok(line.includes(plan.weight + 'kg'), '무게가 추천값(' + plan.weight + ')이 아니다: ' + line);
   assert.ok(!line.includes(ex.weight + 'kg'), 'AI 원본 무게(' + ex.weight + ')가 그대로 보인다: ' + line);
@@ -2447,7 +2503,7 @@ test('처방 한 줄 — 값은 [시작] 이 실제로 만들 세트에서 온�
   assert.ok(line.includes(String(p.reps).replace(/-/g, '~') + '회'), '반복이 계획과 다르다: ' + line);
   // 휴식은 AI가 준 값이 아니라 종목 클래스·세트 역할이 정한 값이다
   assert.equal(p.rest, fresh.restSecToMin(first.rest), '휴식이 실제 세트 값에서 오지 않았다');
-  assert.ok(line.includes('휴식 ' + p.rest), '휴식이 줄에 안 적혔다: ' + line);
+  assert.ok(line.includes('휴식 ' + fresh.workoutRestText(fresh.workoutRestMinToSec(p.rest))), '휴식이 줄에 안 적혔다: ' + line);
   // 대화 미리보기(3단계) 단언은 설계서 결정 9(AI 대화 3단계 삭제)로 뺐다.
 });
 
@@ -2670,10 +2726,10 @@ test('홈 — 이번 주 계획 카드: 있음(끝낸 수/전체·남은 세션)
   fresh.state.data.workoutLog = [{ id: 'w1', date: ws, startTime: 1, completed: true, planWeek: ws, planLabel: '상체 A', planType: 'upper',
     sessionName: '상체 A', sessionKr: '상체 A', exercises: [] }];
   fresh.state.weekPlan = weekPlanFixture(fresh);
+  const count = (d, t) => 'home-count num">' + d + '<span class="home-slash"> / </span>' + t + '<';
   let home = fresh.renderHome();
-  assert.ok(home.includes('이번 주 계획'));
-  assert.ok(home.includes('>1 / 4<'), '끝낸 수 / 전체');
-  assert.ok(home.includes('하체 A · 하체 B · 상체 B'), '남은 세션(운동 탭과 같은 순서)');
+  assert.ok(home.includes(count(1, 4)), '끝낸 수 / 전체');
+  assert.ok(home.includes('>하체 A 시작<') && home.includes('남은 세션<b>하체 B, 상체 B</b>'), '다음 세션 + 남은 세션(운동 탭과 같은 순서)');
   assert.ok(!home.includes('week-tag'), '디로드가 아니면 꼬리표 없음');
   assert.ok(home.includes('openWeekPlanFromHome()'), '카드를 누르면 운동 탭');
   fresh.state.workoutShowBasic = true;
@@ -2687,12 +2743,12 @@ test('홈 — 이번 주 계획 카드: 있음(끝낸 수/전체·남은 세션)
   fresh.state.data.workoutLog = ['상체 A', '하체 A', '상체 B', '하체 B'].map((l, i) => ({ id: 'w' + i, date: ws, startTime: i, completed: true,
     planWeek: ws, planLabel: l, planType: 'upper', exercises: [] }));
   home = fresh.renderHome();
-  assert.ok(home.includes('>4 / 4<'), '다 끝남');
-  assert.ok(!home.includes('text-stone-400 mt-2') && !home.includes('모두 했어요'), '다 끝나면 남은 세션 줄을 비운다');
+  assert.ok(home.includes(count(4, 4)), '다 끝남');
+  assert.ok(!home.includes('남은 세션<b>') && !home.includes('startNextWeekSession('), '다 끝나면 남은 세션 줄·시작 단추를 비운다');
 
   fresh.state.weekPlan = null;
   home = fresh.renderHome();
-  assert.ok(home.includes('>계획이 없어요<'), '계획 없음');
+  assert.ok(home.includes('>이번 주 계획이 없어요<') && home.includes('openBasicRoutineFromHome()'), '계획 없음 + 기본 루틴 단추');
   assert.ok(!home.includes('openWeekPlanFromHome()'), '계획이 없으면 누를 곳이 없다');
 
   // 오래 쉼 — 두 경우 모두 warn 색 한 줄
@@ -2704,7 +2760,7 @@ test('홈 — 이번 주 계획 카드: 있음(끝낸 수/전체·남은 세션)
   assert.ok(home.includes(idleLine), '계획 없음 + 오래 쉼 (info 아이콘 + warn)');
   fresh.state.weekPlan = weekPlanFixture(fresh);
   home = fresh.renderHome();
-  assert.ok(home.includes('>0 / 4<') && home.includes(idleLine), '계획 있음 + 오래 쉼');
+  assert.ok(home.includes(count(0, 4)) && home.includes(idleLine), '계획 있음 + 오래 쉼');
 });
 
 test('기록 탭 — 이번 주 부위별 세트: 목표 있음(실제/목표 오름차순)·목표 없음(실제 내림차순)·빈 경우', () => {
@@ -2795,7 +2851,7 @@ test('사이클 삭제 — 더보기·프로필 시트에 사이클·주간 운�
   ['사이클', 'Cycle', '회 운동', '주간 운동 횟수'].forEach((w) => assert.ok(!more.includes(w), '더보기: ' + w));
   fresh.openProfileEditModal();
   const sheet = fresh.renderProfileEditModal();
-  assert.ok(sheet.includes('프로필 수정') && sheet.includes('나이'), '시트가 안 그려졌다 — 이 검사가 헛돌고 있다');
+  assert.ok(sheet.includes('내 정보') && sheet.includes('나이'), '시트가 안 그려졌다 — 이 검사가 헛돌고 있다');
   ['주간 운동 횟수', 'workoutFreq', '회 / 주'].forEach((w) => assert.ok(!sheet.includes(w), '프로필 시트: ' + w));
   assert.equal('workoutFreq' in fresh.state.profileEdit, false);
   fresh.updateProfileEditField('age', '41');
@@ -2824,16 +2880,14 @@ test('기록 탭 — 세트 막대는 한 카드 안 같은 절대 눈금 S = ma
   assert.ok(small.includes('width: 40.0%') && small.includes('width: 20.0%'), 'S 하한 10');
 });
 
-test('기록 탭 — 세션 타입 분배: 계획 운동은 planType 으로(전신 줄 포함), 없으면 sessionKr', () => {
+test('기록 탭 — 최근 운동 줄 이름은 계획 운동이면 label, 아니면 sessionKr (세션 타입 분배는 3-다에서 뺐다)', () => {
   const fresh = loadApp();
   const today = fresh.getTodayStr();
   const w = (label, planType, kr) => Object.assign({ id: 'w' + label, date: today, completed: true, sessionKr: kr || label, sessionName: kr || label, exercises: [] },
     planType ? { planType, planLabel: label, planWeek: fresh.getWeekStartStr(today) } : {});
-  fresh.state.data.workoutLog = [w('상체 A', 'upper'), w('하체 A', 'lower'), w('전신 A', 'full'), w('PUSH', 'push'), w('x', null, 'PULL')];
-  fresh.state.statsPeriod = 'all';
+  fresh.state.data.workoutLog = [w('상체 A', 'upper', 'Claude 세션'), w('x', null, 'PULL')];
   const stats = fresh.renderStats();
-  const block = stats.slice(stats.indexOf('세션 타입 분배'));
-  const names = [...block.matchAll(/<p class="text-xs font-display">([^<]*)<\/p>/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['PUSH', 'PULL', 'LEGS', 'UPPER', '전신'], '계획 운동 4회가 모두 잡힌다(전신은 UPPER 다음)');
-  assert.equal((block.match(/>1회</g) || []).length, 5);
+  assert.ok(!stats.includes('세션 타입 분배'));
+  const list = stats.slice(stats.indexOf('최근 운동'));
+  assert.ok(list.includes('>상체 A<') && list.includes('>PULL<') && !list.includes('Claude 세션'));
 });

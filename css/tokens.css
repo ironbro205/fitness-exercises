@@ -1,0 +1,65 @@
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS — 시안 A 「불씨」(docs/design/draft-A). 색·글꼴·모양을 여기 한 곳에서 제어.
+   새 이름(--bg·--surface·--text…)이 정본이고, 옛 이름(--bg-0~4·--text-*·--stone-*)은
+   다른 화면이 새 색으로 읽도록 새 값에 이어 둔다.
+   ═══════════════════════════════════════════════ */
+:root {
+  /* 면 */
+  --bg: #111215;            --bg-rgb: 17, 18, 21;
+  --surface: #1A1C20;
+  --surface-2: #23262B;
+  --surface-press: #2C3036;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  /* 글자 — 더 흐린 색(--text-faint)은 큰 숫자에만 */
+  --text: #F3F3F1;
+  --text-muted: #A0A3A9;    --muted-rgb: 160, 163, 169;
+  --text-faint: #6E7178;
+  /* 강조 — 지금 누를 단추 1개 + 지금 중요한 숫자 1개 */
+  --accent: #FF5A1F;        --accent-rgb: 255, 90, 31;
+  --accent-press: #E84E15;
+  --on-accent: #111215;
+  /* 상태색 — 어두운 바탕(#111215·#1A1C20·#23262B)에서 작은 글자 4.5:1 이상 (--danger: 6.19·5.64·5.02) */
+  --danger: #F46666;        --danger-rgb: 244, 102, 102;
+  --on-danger: #111215;     /* 빨강 면 위 글자 — 6.19:1 (흰 글자는 3:1 이라 못 쓴다) */
+  --warn: #fbbf24;          --warn-rgb: 251, 191, 36;
+  --success: #22c55e;       --success-rgb: 34, 197, 94;
+  --purple: #a78bfa;        --purple-rgb: 167, 139, 250;
+
+  /* 옛 이름 → 새 값 (3단계에서 화면을 다시 그릴 때까지 다른 화면이 읽는다) */
+  --bg-0: var(--bg);        --bg-0-rgb: var(--bg-rgb);
+  --bg-1: var(--surface);
+  --bg-2: var(--surface);
+  --bg-3: var(--surface-2);
+  --bg-4: #343840;          --bg-4-rgb: 52, 56, 64;
+  --text-soft: #D4D6D9;
+  --text-dim: var(--text-muted);
+  --stone-200: #E6E7E8;
+  --stone-300: #D4D6D9;
+  --stone-400: var(--text-muted);
+  --stone-500: var(--text-muted);
+  /* 오버레이용 흑/백 */
+  --white-rgb: 255, 255, 255;
+  --black-rgb: 0, 0, 0;
+
+  /* 모양 — 카드 20 · 알약 999 · 안쪽 12. 그림자 대신 면 색 차이 */
+  --r-card: 20px;
+  --r-pill: 999px;
+  --r-inner: 12px;
+
+  /* 글꼴 — 한글 Pretendard, 숫자 Outfit(.num) */
+  --font-ko: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-num: 'Outfit', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font: var(--font-ko);
+  --font-body: var(--font-ko);
+  --font-sans: var(--font-ko);
+  --font-mono: var(--font-ko);
+  --font-bebas: var(--font-num);
+
+  /* 탭바 높이 — 위 6 + 칸 56 + 아래 14 + 위 선 1 (safe-area 는 따로 더한다) */
+  --tabbar-h: 77px;
+
+  /* 움직임 */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-press: 120ms;
+}

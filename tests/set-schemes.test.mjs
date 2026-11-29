@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { loadApp, readAppSource } from './_harness.mjs';
+import { loadApp, readAppSource, readAppCss } from './_harness.mjs';
 
 const app = loadApp();
 
@@ -1673,7 +1673,7 @@ test('[탑세트] 확인하면 웜업 → 피더 → 탑 → 백오프로 구성
   assert.equal(feeder.weight, app.floorWeightToEquipment(95 * app.WARMUP_RAMP.full[2][0], '핵 스쿼트'), '마지막 램프 단 = 탑의 85% 내림');
   assert.equal(feeder.reps, app.WARMUP_RAMP.full[2][1]);
   assert.ok(warmups.length >= 2 && warmups[0].weight < feeder.weight, '웜업 램프가 피더 앞에 온다');
-  assert.equal(toast, '탑세트로 바꿨어요 — 탑 95kg');
+  assert.equal(toast, '탑세트로 바꿨어요, 탑 95kg');
   endSession();
 });
 
@@ -1688,7 +1688,7 @@ test('[탑세트] 이미 탑세트면 같은 시트가 탑 무게 수정용으�
   app.state.topSetSheet.weight = 100;
   const toast = captureToast(() => app.confirmTopSetWeight());
   assert.deepEqual([...weightsOf(ex)], [100, 90, 90], '탑을 고치면 백오프도 따라간다');
-  assert.equal(toast, '탑세트로 바꿨어요 — 탑 100kg');
+  assert.equal(toast, '탑세트로 바꿨어요, 탑 100kg');
   endSession();
 });
 
@@ -1873,7 +1873,7 @@ test('[가드] 남은 세트가 없는 다른 세트법은 선택만 저장하�
   const toast = tapScheme('pyramid');
   assert.equal(app.getSetScheme('레그 프레스'), 'pyramid', '선택은 저장된다 (옛 PR은 버렸다)');
   assert.deepEqual([...weightsOf(ex)], done, '완료 기록 위에 새 세트를 얹지 않는다');
-  assert.equal(toast, '남은 세트가 없어요 — 다음 세션부터 피라미드예요');
+  assert.equal(toast, '남은 세트가 없어요. 다음 세션부터 피라미드예요');
   endSession();
 });
 
@@ -1972,7 +1972,7 @@ test('[문구] 접힘 토스트가 원인을 정확히 말한다 (2차 #15)', ()
   const light = startSession('덤벨 컬');
   app.state.setSchemeOpen = false;
   assert.equal(weightsOf(light)[0], 4, '전제: 화면에 4kg 이 보인다');
-  assert.equal(tapScheme('pyramid'), '스트레이트로 했어요 — 무게가 낮아 감량할 자리가 없어요');
+  assert.equal(tapScheme('pyramid'), '스트레이트로 했어요. 무게가 낮아 감량할 자리가 없어요');
   endSession();
 
   // (b) 무게 자체를 모른다
@@ -1980,7 +1980,7 @@ test('[문구] 접힘 토스트가 원인을 정확히 말한다 (2차 #15)', ()
   const unknown = startSession('사장님표 특수 운동');
   app.state.setSchemeOpen = false;
   assert.equal(weightsOf(unknown)[0], null);
-  assert.equal(tapScheme('pyramid'), '스트레이트로 했어요 — 무게를 모르는 종목이라 감량을 못 해요');
+  assert.equal(tapScheme('pyramid'), '스트레이트로 했어요. 무게를 모르는 종목이라 감량을 못 해요');
   endSession();
 });
 
@@ -1999,7 +1999,7 @@ test('[문구] 세트법 토스트는 해요체 · 40자 이내 · 안 바뀐 �
   });
   // 무게가 안 바뀐 전환은 숫자를 붙이지 않는다 (화면에 없는 수를 말하지 않는다)
   assert.equal(msgs[0], '피라미드로 바꿨어요');
-  assert.equal(msgs[4], '탑세트로 바꿨어요 — 탑 95kg', '실제로 바뀐 무게만 말한다');
+  assert.equal(msgs[4], '탑세트로 바꿨어요, 탑 95kg', '실제로 바뀐 무게만 말한다');
   endSession();
 });
 
@@ -2226,7 +2226,7 @@ test('[가드] 본 세트를 다 끝낸 뒤 탑세트는 시트를 열지 않는
   app.state.setSchemeOpen = true;
   const toast = captureToast(() => app.applySetScheme('top_backoff'));
   assert.equal(app.state.topSetSheet, null, '무게부터 입력시키지 않는다');
-  assert.equal(toast, '남은 세트가 없어요 — 다음 세션부터 탑세트예요');
+  assert.equal(toast, '남은 세트가 없어요. 다음 세션부터 탑세트예요');
   assert.deepEqual([...weightsOf(ex)], done, '세트는 그대로');
   assert.equal(app.getSetScheme('핵 스쿼트'), 'top_backoff', '선택은 저장된다');
   endSession();
@@ -2248,9 +2248,9 @@ test('[저장] "이미 쓰고 있는 세트법"도 선택을 확정한다 (3차 
 });
 
 test('[시트] 잠긴 확인 버튼은 눈에 보이게 잠기고, 입력하면 곧바로 풀린다 (3차 M6)', () => {
-  const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
-  assert.ok(/\.adj-btn:disabled\s*\{[^}]*opacity/.test(css),
-    '.adj-btn 에도 disabled 표기가 있다 (.rest-done-btn:disabled 와 같은 규칙)');
+  const css = readAppCss();
+  assert.ok(/\.btn-primary:disabled\s*\{[^}]*opacity/.test(css),
+    '시트의 주 단추(.btn-primary)에도 disabled 표기가 있다 (.rest-done-btn:disabled 와 같은 규칙)');
 
   seedRecalc([]);
   const ex = startSession('사장님표 특수 운동');

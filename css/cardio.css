@@ -1,0 +1,148 @@
+/* css/cardio.css — 유산소 (운동 탭 하위 화면 · 진행 · RPE), 시안 A 토큰 */
+.cd-back { margin-left: -10px; }
+.cd-h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; margin: 4px 0 16px; }
+.cd-card { margin-top: 12px; }
+.cd-claude { margin-bottom: 12px; }
+.cd-k { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.cd-u { font-size: 13px; font-weight: 500; color: var(--text-muted); margin-left: 4px; }
+.cd-accent { color: var(--accent); }
+
+/* 모드 고르기 — 두 칸 */
+.cd-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cd-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 96px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 2px solid transparent;
+  text-align: left;
+  font-family: var(--font-ko);
+  color: var(--text);
+}
+.cd-mode:active { background: var(--surface-2); }
+.cd-mode.on { border-color: var(--text); }
+.cd-mode-ico { display: flex; color: var(--text-muted); margin-bottom: 4px; }
+.cd-mode.on .cd-mode-ico { color: var(--text); }
+.cd-mode-title { font-size: 16px; font-weight: 700; }
+.cd-mode-sub { font-size: 13px; color: var(--text-muted); }
+
+/* 시간 입력 */
+.cd-time-row { display: flex; align-items: center; gap: 10px; }
+.cd-min-input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0 16px;
+  border-radius: var(--r-inner);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 600;
+}
+.cd-min-input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.cd-unit { font-size: 15px; color: var(--text-muted); }
+.cd-build { height: 56px; padding: 0 22px; font-size: 16px; }
+.cd-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+.cd-chip { padding: 0; font-size: 16px; }
+
+/* 구성 미리보기 */
+.cd-plan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cd-plan-k { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+.cd-plan-total { font-size: 28px; font-weight: 600; color: var(--accent); }
+.cd-plan-title { font-size: 16px; font-weight: 600; margin-top: 6px; overflow-wrap: anywhere; }
+.cd-segs { margin-top: 8px; }
+.cd-seg { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cd-seg-l, .cd-seg-r { display: flex; flex-direction: column; gap: 2px; }
+.cd-seg-r { align-items: flex-end; }
+.cd-seg-name { font-size: 15px; font-weight: 600; }
+.cd-seg-s { font-size: 13px; color: var(--text-muted); }
+.cd-seg-v { font-size: 20px; font-weight: 600; }
+.cd-rep { padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
+.cd-rep-h { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.cd-rep-body { margin-top: 4px; padding-left: 12px; border-left: 2px solid var(--surface-2); }
+.cd-rep-body .cd-seg:last-child { border-bottom: none; }
+.cd-segs .note { margin-top: 10px; }
+.cd-start { margin-top: 16px; }
+.cd-reset { margin-top: 8px; height: 48px; }
+.cd-recent { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 20px; line-height: 1.6; }
+
+/* 진행 화면 */
+.cd-run { padding-bottom: 120px; }
+.cd-run-head { display: flex; align-items: center; gap: 8px; }
+.cd-run-head .btn-icon { margin-left: -10px; }
+.cd-run-head .btn-icon:last-child { margin-left: 0; margin-right: -10px; }
+.cd-run-title { flex: 1; text-align: center; display: flex; flex-direction: column; }
+.cd-run-title b { font-size: 16px; font-weight: 700; }
+.cd-run-title > span { font-size: 13px; color: var(--text-muted); }
+.cd-off { opacity: 0.5; }
+.cd-progress { height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; margin-top: 10px; }
+.cd-progress-fill { height: 100%; background: var(--accent); border-radius: var(--r-pill); transition: width 0.4s linear; }
+.cd-now { text-align: center; margin-top: 18px; }
+.cd-seg-now { font-size: 18px; font-weight: 700; }
+.cd-remain { font-size: 15px; color: var(--text-muted); margin-top: 4px; }
+.cd-hero { text-align: center; margin-top: 12px; }
+.cd-elapsed { font-size: 72px; font-weight: 600; line-height: 1.05; }
+.cd-precue { text-align: center; margin-top: 8px; color: var(--warn); font-size: 15px; font-weight: 700; }
+.cd-pair { display: grid; grid-template-columns: 1fr 1fr; row-gap: 12px; text-align: center; }
+.cd-pair .cd-steps { grid-column: 1 / -1; }
+.cd-big { font-size: 48px; font-weight: 600; line-height: 1.1; }
+.cd-mid { font-size: 28px; font-weight: 600; }
+.cd-row { display: flex; justify-content: space-between; align-items: baseline; }
+.cd-steps { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.cd-step { width: 64px; height: 52px; padding: 0; font-size: 16px; font-family: var(--font-num); flex: none; }
+.cd-actual { text-align: center; }
+.cd-target { font-size: 13px; color: var(--text-muted); text-align: center; }
+.cd-fine { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.cd-tip { margin-top: 10px; padding: 12px 14px; border-radius: var(--r-inner); background: var(--surface); font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.cd-info { margin-top: 12px; }
+.cd-info .li { min-height: 52px; }
+.cd-info-k { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+.cd-info-v { font-size: 15px; font-weight: 600; text-align: right; }
+.cd-stop { margin-top: 16px; height: 52px; }
+
+/* RPE */
+.cd-done { text-align: center; margin-top: 8px; }
+.cd-done-ico { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); }
+.cd-done .cd-h1 { margin: 10px 0 4px; }
+.cd-done-stat { font-size: 17px; font-weight: 600; }
+.cd-done-sub { font-size: 13px; color: var(--text-muted); margin-top: 6px; line-height: 1.6; }
+.cd-q { font-size: 16px; font-weight: 700; text-align: center; }
+.cd-q-sub { font-size: 13px; color: var(--text-muted); text-align: center; margin-top: 4px; }
+.cd-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.cd-hand { min-height: 72px; }
+.cd-rpes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+.cd-rpe {
+  height: 52px;
+  border-radius: var(--r-inner);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+}
+.cd-rpe:active { background: var(--surface-press); }
+.cd-rpe.on { background: var(--accent); color: var(--on-accent); }
+.cd-rpe-ends { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin: 8px 2px 4px; }
+.cd-skip { margin-top: 12px; height: 48px; }
+
+/* 기록 탭 유산소 요약 카드 (cardioSummaryCardHtml) — 강조색 없음 */
+.cd-sum { margin-top: 12px; }
+.cd-sum-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.cd-sum-title { font-size: 17px; font-weight: 700; }
+.cd-sum-count { font-size: 14px; color: var(--text-muted); }
+.cd-sum-count .num { color: var(--text); font-size: 17px; font-weight: 600; margin-right: 2px; }
+.cd-sum-grid { display: grid; gap: 10px; align-items: end; margin-bottom: 12px; }
+.cd-sum-v { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1.1; }
+.cd-sum-k { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.cd-sum-trend { margin: 12px 0 6px; }
+.cd-sum-bars { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 8px; }
+.cd-sum-bar-cell { flex: 1; display: flex; justify-content: center; align-items: flex-end; height: 76px; }
+.cd-sum-bar { width: 60%; border-radius: 4px; background: var(--surface-2); }
+.cd-sum-bar.last { background: var(--text-muted); }
+.cd-sum-rows { margin: 4px -20px -20px; border-top: 1px solid var(--line); }
+.cd-sum-row { min-height: 60px; padding-left: 20px; padding-right: 16px; }
+.cd-sum-tag { font-size: 12px; color: var(--text-muted); flex: none; }

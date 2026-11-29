@@ -1,34 +1,6 @@
 // js/domain.js — 순수 로직 (1RM/점진적 과부하, 볼륨·밸런스 분석)
 'use strict';
 // ═══════════════════════════════════════════════
-// 운동 화면 - 메인 (오늘 운동)
-// ═══════════════════════════════════════════════
-
-// AI가 추천하는 오늘 세션 (이번 주에 안 한 것 중 우선)
-function getRecommendedSession() {
-  var today = new Date();
-  var dayOfWeek = today.getDay() || 7;
-  var monday = new Date(today);
-  monday.setDate(today.getDate() - (dayOfWeek - 1));
-  monday.setHours(0,0,0,0);
-
-  var mondayStr = getDateStr(monday);
-  var tdStr = getTodayStr();
-  var thisWeek = state.data.workoutLog.filter(function(w) {
-    return w.date >= mondayStr && w.date <= tdStr;
-  });
-  
-  var done = thisWeek.map(function(w) { return w.session || w.sessionKr.toLowerCase(); });
-  
-  // 우선순위: PUSH → PULL → LEGS → FREE
-  var priority = ['push', 'pull', 'legs', 'upper', 'free'];
-  for (var i = 0; i < priority.length; i++) {
-    if (done.indexOf(priority[i]) === -1) return priority[i];
-  }
-  return 'free';
-}
-
-// ═══════════════════════════════════════════════
 // 1RM 헬퍼 함수
 // ═══════════════════════════════════════════════
 
@@ -135,10 +107,11 @@ function getRecentPerformances(exerciseName, n) {
 // 그래서 40kg 4회 + 30kg 10회를 한 날이 "40kg × 4·10회" 로 나왔다 — 30kg 를 든 사실이
 // 사라지고, 대신 40kg 를 10회 든 것처럼 읽혔다(#4). 무게가 바뀌면 무게째로 끊어 적는다.
 //
-//   60kg×8,8,8            → '60kg × 8·8·8회'
+//   60kg×8,8,8            → '60kg × 8, 8, 8회'
 //   40kg×4, 30kg×10       → '40kg × 4회, 30kg × 10회'
-//   40kg×4,3, 30kg×10     → '40kg × 4·3회, 30kg × 10회'
-//   맨몸 8,8              → '8·8회'
+//   40kg×4,3, 30kg×10     → '40kg × 4, 3회, 30kg × 10회'
+//   맨몸 8,8              → '8, 8회'
+//   (횟수는 쉼표로 — 화면 한 줄에 가운뎃점은 1개까지)
 //
 // opts.unitPrefix: 어시스트 종목의 '보조 ' (숫자가 부하가 아니라 상쇄력이라 접두가 필요하다).
 //                  묶음마다 붙이면 시끄러워서 맨 앞에 한 번만 붙인다.
@@ -169,10 +142,11 @@ function formatSetsSummary(sets, opts) {
   }
 
   var parts = groups.map(function(g) {
-    var reps = g.reps.join('\u00b7') + '회';
-    return g.weight === null ? reps : (g.weight + 'kg \u00d7 ' + reps);
+    var reps = g.reps.join(', ') + '회';
+    return g.weight === null ? reps : (formatWeight(g.weight) + 'kg \u00d7 ' + reps);
   });
-  return (opts.unitPrefix || '') + parts.join(', ') + (truncated ? ' \u2026' : '');
+  // \ubb36\uc74c \uc0ac\uc774\ub294 \u300c / \u300d \u2014 \ud69f\uc218 \ub098\uc5f4\uc758 \uc27c\ud45c\uc640 \uc11e\uc774\uba74 \u300c40kg \u00d7 4, 3\ud68c, 30kg \u00d7 10\ud68c\u300d\ucc98\ub7fc \uc5b4\ub514\uc11c \ub04a\uae30\ub294\uc9c0 \uc548 \ubcf4\uc778\ub2e4.
+  return (opts.unitPrefix || '') + parts.join(' / ') + (truncated ? ' \u2026' : '');
 }
 
 // workoutLog 의 한 종목 기록 → formatSetsSummary 가 먹는 세트 배열.
@@ -248,7 +222,15 @@ function hardestWeight(exerciseName, weights) {
 
 // 한 칸 진행한 무게 (정방향 +inc / 역방향 −inc, 보조는 0kg에서 바닥).
 // 0kg = 맨몸. 그 아래로는 내려갈 수 없으므로 호출부가 "졸업" 안내로 전환한다.
+// 지난 무게가 장비 단위 칸 위에 없으면(사용자가 친 62.5·덤벨 13) 칸에 다시 맞추지 않고 정확히 한 칸만
+// 움직인다 — 스냅하면 62.5+5 가 70(두 칸)이 되거나 62.5−5 가 60 이 된다.
 function progressedWeight(exerciseName, weight, inc) {
+  var step = getWeightIncrement(exerciseName);
+  var q = Number(weight) / step;
+  if (weight > 0 && Math.abs(q - Math.round(q)) >= 1e-6) {
+    var moved = isReverseProgression(exerciseName) ? weight - inc : weight + inc;
+    return Math.max(0, roundUserWeight(moved));
+  }
   if (isReverseProgression(exerciseName)) {
     return Math.max(0, snapWeightToEquipment(weight - inc, exerciseName));
   }
@@ -270,6 +252,8 @@ function suggestInitialAssistWeight(exerciseName) {
 function getExerciseClass(exerciseName) {
   var name = exerciseName || '';
   if (EXERCISE_CLASS_OVERRIDES[name]) return EXERCISE_CLASS_OVERRIDES[name];
+  var canon = canonicalExerciseName(name);   // 옛 이름(별칭)도 정본의 지정 클래스를 따른다
+  if (EXERCISE_CLASS_OVERRIDES[canon]) return EXERCISE_CLASS_OVERRIDES[canon];
 
   // 재활 키워드 (미등록 종목 이름도 감지)
   for (var i = 0; i < REHAB_NAME_KEYWORDS.length; i++) {
@@ -340,7 +324,7 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
       var a0 = suggestInitialAssistWeight(exerciseName);
       if (a0 === null) return null;
       return { weight: a0, source: 'rm_estimate', reverse: true, repRange: range, exClass: cls,
-               note: '첫 시도 — 체중의 약 ' + Math.round(ASSIST_INITIAL_BW_RATIO * 100) + '%를 보조로. 한 세트 해보고 조절하세요' };
+               note: '첫 시도예요. 체중의 약 ' + Math.round(ASSIST_INITIAL_BW_RATIO * 100) + '%를 보조로 걸어요. 한 세트 해 보고 조절해요' };
     }
     // 클래스별 첫 시도 비율(FIRST_ATTEMPT_PCT) — 0.7 일괄은 고중량 복합에 한 클래스만큼 가벼웠다(선별안 B1).
     var w = suggestWorkingWeight(exerciseName, firstAttemptPct(cls));
@@ -384,7 +368,7 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
       previousReps: lastReps,
       repRange: range,
       exClass: cls,
-      note: '재활 종목 — 무게를 올리지 않아요. 통증 없이 ' + range.low + '~' + range.high + '회 컨트롤이 목표 (진행 지표 = 통증 감소)'
+      note: '재활 종목이라 무게를 올리지 않아요. 통증 없이 ' + range.low + '~' + range.high + '회 컨트롤이 목표 (진행 지표 = 통증 감소)'
     };
   }
 
@@ -429,14 +413,14 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
         previousReps: lastReps,
         repRange: range,
         exClass: cls,
-        note: '보조 0kg · 상단 ' + topReps + '회 — 맨몸 졸업. 다음은 중량조끼·딥벨트로 무게를 더할 차례예요'
+        note: '보조 0kg · 상단 ' + topReps + '회, 맨몸 졸업이에요. 다음은 중량조끼, 딥벨트로 무게를 더할 차례예요'
       };
     }
     // 증량 폭 경고(선별안 B2): 한 칸이 현재 무게의 10%를 넘으면(가벼운 케이블·머신) 어시스트와 같은 방식으로
     // 미리 알린다. 막지는 않는다 — 5kg 덤벨처럼 격자가 큰 경량 종목은 막으면 영영 증량이 없다.
     var newW = progressedWeight(exerciseName, maxW, inc);
     var jumpPct = (!reverse && maxW > 0) ? (newW - maxW) / maxW : 0;
-    var jumpNote = jumpPct > WEIGHT_JUMP_MAX_PCT ? ' (+' + Math.round(jumpPct * 100) + '% — 반복이 떨어져도 정상이에요)' : '';
+    var jumpNote = jumpPct > WEIGHT_JUMP_MAX_PCT ? ' (+' + Math.round(jumpPct * 100) + '%, 반복이 떨어져도 정상이에요)' : '';
     return {
       weight: newW,
       source: 'progress',
@@ -447,8 +431,8 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
       repRange: range,
       exClass: cls,
       note: reverse
-        ? (needSessions > 1 ? '2세션 연속 ' : '지난 ') + '보조 ' + maxW + 'kg × 상단 ' + topReps + '회 달성 → 보조 ' + newW + 'kg (−' + (maxW - newW) + 'kg = 더 어려워져요)' + assistJumpWarning(exerciseName, maxW, newW)
-        : (needSessions > 1 ? '2세션 연속 ' : '지난 ') + maxW + 'kg × 상단 ' + topReps + '회 달성 → ' + newW + 'kg' + jumpNote
+        ? (needSessions > 1 ? '2세션 연속 ' : '지난 ') + '보조 ' + formatWeight(maxW) + 'kg × 상단 ' + topReps + '회 달성 → 보조 ' + formatWeight(newW) + 'kg (−' + formatWeight(maxW - newW) + 'kg = 더 어려워져요)' + assistJumpWarning(exerciseName, maxW, newW)
+        : (needSessions > 1 ? '2세션 연속 ' : '지난 ') + formatWeight(maxW) + 'kg × 상단 ' + topReps + '회 달성 → ' + formatWeight(newW) + 'kg' + jumpNote
     };
   }
 
@@ -468,7 +452,7 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
         previousReps: lastReps,
         repRange: range,
         exClass: cls,
-        note: REGRESS_SESSIONS + '세션 연속 하한 ' + range.low + '회 미달 → ' + (reverse ? '보조 ' : '') + downW + 'kg'
+        note: REGRESS_SESSIONS + '세션 연속 하한 ' + range.low + '회 미달 → ' + (reverse ? '보조 ' : '') + formatWeight(downW) + 'kg'
       };
     }
   }
@@ -477,17 +461,17 @@ function getProgressiveRecommendation(exerciseName, targetReps) {
   if (reverse) {
     // 역방향의 "유지"는 보조 무게를 그대로 두고 반복을 쌓는 것 = 더블 프로그레션의 앞 단계.
     if (lastReachedTop && needSessions > 1) {
-      holdNote = '보조 ' + maxW + 'kg × ' + topReps + '회 달성. 한 세션 더 유지하면 보조 −' + inc + 'kg';
+      holdNote = '보조 ' + formatWeight(maxW) + 'kg × ' + topReps + '회 달성. 한 세션 더 유지하면 보조 −' + inc + 'kg';
     } else {
-      holdNote = '지난 보조 ' + maxW + 'kg에서 ' + topReps + '회 도전 (상단 도달 시 보조 −' + inc + 'kg = 증량)';
+      holdNote = '지난 보조 ' + formatWeight(maxW) + 'kg에서 ' + topReps + '회 도전 (상단 도달 시 보조 −' + inc + 'kg = 증량)';
     }
   } else if (lastReachedTop && needSessions > 1) {
-    holdNote = maxW + 'kg × ' + topReps + '회 달성. 한 세션 더 유지하면 +' + inc + 'kg' +
-      (cls === 'light_isolation' ? ' (경량 고립은 무게보다 반복·템포·컨트롤로 진행)' : '');
+    holdNote = formatWeight(maxW) + 'kg × ' + topReps + '회 달성. 한 세션 더 유지하면 +' + inc + 'kg' +
+      (cls === 'light_isolation' ? ' (경량 고립은 무게보다 반복, 템포, 컨트롤로 진행)' : '');
   } else if (cls === 'light_isolation') {
-    holdNote = maxW + 'kg 고정, ' + range.low + '~' + range.high + '회에서 반복·템포·컨트롤로 진행';
+    holdNote = formatWeight(maxW) + 'kg 고정, ' + range.low + '~' + range.high + '회에서 반복, 템포, 컨트롤로 진행';
   } else {
-    holdNote = '지난 ' + maxW + 'kg에서 ' + topReps + '회 도전 (상단 도달 시 +' + inc + 'kg)';
+    holdNote = '지난 ' + formatWeight(maxW) + 'kg에서 ' + topReps + '회 도전 (상단 도달 시 +' + inc + 'kg)';
   }
   // 1회만 하한 미달이면 아직 감량하지 않되, 다음에도 미달이면 감량된다고 미리 안내한다.
   // 마침표로 문장을 끊어 40자 규칙을 지킨다(design-rule 검사는 마침표 뒤에서 문장을 나눈다).
@@ -516,7 +500,7 @@ function assistJumpWarning(exerciseName, oldAssist, newAssist) {
   if (net === null || net <= 0) return '';
   var jump = (oldAssist - newAssist) / net;
   if (jump <= ASSIST_JUMP_WARN_PCT) return '';
-  return ' ※ 실질 부하 +' + Math.round(jump * 100) + '% — 반복이 떨어져도 정상이에요';
+  return ' ※ 실질 부하 +' + Math.round(jump * 100) + '%, 반복이 떨어져도 정상이에요';
 }
 
 // 실질 부하 = 체중 − 보조 무게 (어시스트 머신의 실제 저항. ExRx 공식).
@@ -535,8 +519,8 @@ function formatPRDelta(pr) {
   if (!pr) return '';
   if (pr.weight !== undefined && pr.previousWeight !== undefined && pr.previousWeight !== null) {
     var diff = pr.weight - pr.previousWeight;
-    if (isReverseProgression(pr.exerciseName)) return '보조 −' + Math.abs(Math.round(diff * 10) / 10) + 'kg';
-    return '+' + diff.toFixed(1) + 'kg';
+    if (isReverseProgression(pr.exerciseName)) return '보조 −' + formatWeight(Math.abs(diff)) + 'kg';
+    return '+' + formatWeight(diff) + 'kg';
   }
   if (pr.reps !== undefined) return '+' + (pr.reps - (pr.previousReps || 0)) + '회';
   return '';
@@ -547,7 +531,7 @@ function formatPRChange(pr) {
   if (!pr) return '';
   if (pr.weight !== undefined && pr.previousWeight !== undefined && pr.previousWeight !== null) {
     var p = isReverseProgression(pr.exerciseName) ? '보조 ' : '';
-    return p + pr.previousWeight + 'kg → ' + p + pr.weight + 'kg (' + formatPRDelta(pr) + ')';
+    return p + formatWeight(pr.previousWeight) + 'kg → ' + p + formatWeight(pr.weight) + 'kg (' + formatPRDelta(pr) + ')';
   }
   return (pr.previousReps || 0) + '회 → ' + pr.reps + '회 (' + formatPRDelta(pr) + ')';
 }
@@ -918,7 +902,7 @@ function getSetSchemeOptions(exerciseName) {
     if (id === 'top_backoff' && cls !== 'compound_heavy') warn = '고중량 복합에 맞춘 방식이에요';
     if (id === 'pyramid') warn = '첫 세트는 자극이 약해요';
     if (id === 'rpt' && freeHeavy) warn = '첫 세트부터 한계라 폼이 흔들려요';
-    if (id === 'drop' && !machineOrCable) warn = '프리웨이트에선 위험해요 — 머신·케이블에 쓰세요';
+    if (id === 'drop' && !machineOrCable) warn = '프리웨이트에선 위험해요. 머신·케이블에 써요';
     if (id === 'drop' && cls === 'compound_heavy') warn = '고중량 복합에는 권하지 않아요 (피로 대비 이득 없음)';
     return {
       id: id, kr: SET_SCHEMES[id].kr,
@@ -1867,6 +1851,34 @@ function snapWeightToEquipment(weight, exerciseName) {
   return Math.max(step, Math.round(weight / step) * step); // 양수는 최소 1스텝 보장 (0kg 방지)
 }
 
+// 사용자가 손으로 정한 무게(직접 입력·± 단추·탑세트·종목 편집)와 Claude 계획 무게 — 장비 단위로 맞추지 않는다
+// (사용자 결정 6: 62.5 는 62.5 로 둔다). 소수 둘째 자리까지만 남겨 0.1+0.2 같은 부동소수 꼬리만 지운다.
+// 앱 엔진이 만드는 무게(기본 루틴 추천·워밍업·백오프·드롭)와 종목 교체는 그대로 snapWeightToEquipment.
+// 무게가 없는 값(null·빈칸·글자)은 그대로 돌려준다 — 맨몸 세트가 0kg 이 되지 않게.
+function roundUserWeight(n) {
+  if (n === null || n === undefined || n === '') return n;
+  var v = Number(n);
+  if (isNaN(v)) return n;
+  if (v < 0) return 0;
+  return Math.round(v * 100) / 100;
+}
+
+// 무게 → 글자. 끝자리 0 없이(62.5 → '62.5', 60 → '60', 62.25 → '62.25'). 무게가 없으면 ''.
+// 무게를 글자로 만드는 자리는 전부 이것을 거친다(formatSetsSummary·진행 문구·PR 문구·Claude 세트 요약).
+function formatWeight(n) {
+  if (n === null || n === undefined || n === '') return '';
+  var v = Number(n);
+  if (isNaN(v)) return String(n);
+  var r = Math.round(v * 100) / 100;
+  return String(r === 0 ? 0 : r);   // -0 → '0'
+}
+
+// 원판을 끼우는 기구인가 (GYM_EQUIPMENT.plateLoaded) — 적는 무게는 양쪽 원판의 합이다(사용자 결정 2).
+function isPlateLoaded(exerciseName) {
+  var eq = getExerciseEquipment(exerciseName);
+  return !!(eq && GYM_EQUIPMENT[eq] && GYM_EQUIPMENT[eq].plateLoaded === true);
+}
+
 // 백오프·드롭 전용 감량 계산 — **최소 한 스텝은 반드시 내려간다**.
 // snapWeightToEquipment는 반올림(Math.round)이라 감량이 통째로 사라지는 구간이 있다:
 //   25kg × 0.90 = 22.5 → round(4.5)*5 = 25kg (감량 0%!),  덤벨 8kg × 0.90 = 7.2 → 8kg (감량 0%)
@@ -2053,11 +2065,15 @@ function getExercisePart(exerciseName) {
   //    '스탠딩 카프 레이즈'(스미스)로 가야 장비 판정이 맞는다.
   //    반대 방향(질의가 키의 일부)은 오탐이 많아 5번(최후 수단)으로 내렸다 —
   //    '덤벨 프레스'가 '인클라인 덤벨 프레스'(가슴 상부)로 잡히던 문제.
+  //    단, 질의에 '카프'·'리어'가 있는데 키에 없으면 건너뛴다 — '브이 스쿼트 카프'가 '브이 스쿼트'(사두)에 걸리지 않게
+  //    (아래 4번 키워드 규칙이 종아리·후면 삼각근으로 잡는다).
   var q = squash(exerciseName);
+  var strongWords = ['카프', '리어'].filter(function(w) { return q.indexOf(w) !== -1; });
   var bestKey = null;
   var bestLen = 0;
   for (var key in EXERCISE_BODY_PART_MAP) {
     var k = squash(key);
+    if (strongWords.some(function(w) { return k.indexOf(w) === -1; })) continue;
     if (q.indexOf(k) !== -1 && k.length > bestLen) { bestKey = key; bestLen = k.length; }
   }
   if (bestKey) return EXERCISE_BODY_PART_MAP[bestKey];
@@ -2065,7 +2081,14 @@ function getExercisePart(exerciseName) {
   // 4. 키워드 기반 추측
   var name = exerciseName.toLowerCase();
   // 레그컬·햄스트링은 아래 '컬'(이두) 규칙보다 먼저 — '레그 컬 머신'이 이두로 잡히던 버그
-  if (name.indexOf('레그 컬') >= 0 || name.indexOf('레그컬') >= 0 || name.indexOf('햄스트링') >= 0 || name.indexOf('노르딕') >= 0) return { primary: 'hamstrings', secondary: [], compound: false };
+  // ('햄스트링 컬' 항목이 별칭으로 바뀐 뒤에도 '시티드 햄스트링 컬' 같은 이름이 레그컬 머신을 찾게 장비를 붙인다)
+  if (name.indexOf('노르딕') >= 0) return { primary: 'hamstrings', secondary: [], compound: false };
+  if (name.indexOf('레그 컬') >= 0 || name.indexOf('레그컬') >= 0 || name.indexOf('햄스트링') >= 0) return { primary: 'hamstrings', secondary: [], compound: false, equipment: 'leg_curl' };
+  // 리어·Y 레이즈·카프는 아래 '체스트'·'플라이'(가슴)·'스쿼트'(사두) 규칙보다 먼저 —
+  // '리어 델트 플라이'·'체스트 서포티드 … 리어'가 가슴으로, '브이 스쿼트 카프'가 사두 복합으로 잡히던 오판.
+  if (name.indexOf('리어') >= 0) return { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false };
+  if (name.indexOf('y 레이즈') >= 0 || name.indexOf('y레이즈') >= 0 || name.indexOf('와이 레이즈') >= 0) return { primary: 'shoulders_rear', secondary: ['traps'], compound: false };
+  if (name.indexOf('카프') >= 0 || name.indexOf('종아리') >= 0) return { primary: 'calves', secondary: [], compound: false };
   // 리버스 플라이 계열은 후면 삼각근 — 아래 '플라이'(가슴) 규칙보다 먼저
   if (name.indexOf('리버스') >= 0 && (name.indexOf('플라이') >= 0 || name.indexOf('펙') >= 0)) return { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false };
   if (name.indexOf('체스트') >= 0 || name.indexOf('가슴') >= 0 || name.indexOf('벤치') >= 0 || name.indexOf('플라이') >= 0) {
@@ -2085,7 +2108,6 @@ function getExercisePart(exerciseName) {
   if (name.indexOf('레그 익스텐션') >= 0) return { primary: 'quads', secondary: [], compound: false };
   if (name.indexOf('rdl') >= 0 || name.indexOf('데드리프트') >= 0) return { primary: 'hamstrings', secondary: ['glutes'], compound: true };
   if (name.indexOf('힙') >= 0) return { primary: 'glutes', secondary: [], compound: false };
-  if (name.indexOf('카프') >= 0 || name.indexOf('종아리') >= 0) return { primary: 'calves', secondary: [], compound: false };
   // ── 아래는 '한 단어만 남은' 짧은 이름을 위한 마지막 키워드들. 반드시 위 구체 규칙 뒤에 둔다
   //    (예: '레그 프레스'·'벤치 프레스'는 위에서 이미 잡히고, 여기까지 오지 않는다).
   //    이게 없으면 '바벨 오버헤드 프레스' 같은 미등록 이름이 null이 되어
@@ -2167,6 +2189,157 @@ function getVolumeSplitSince(sinceStr) {
   });
   
   return { direct: direct, fractional: fractional };
+}
+
+// ═══════════════════════════════════════════════
+// 기록 진행 계산 — 기록 탭(종목 그래프·달력)·최고 기록 표시·CSV 내보내기용 순수 함수
+// 같은 종목은 정본 이름(canonicalExerciseName)으로 묶는다. 워밍업·드롭(연장 세트)은 진행에 세지 않는다.
+// ═══════════════════════════════════════════════
+
+var SESSION_MAX_MIN = 240;                 // 기록 시간 상한(분) — 방치 세션이 1427분으로 남던 일 방지
+var SESSION_STALE_MS = 6 * 60 * 60 * 1000; // 이보다 오래된 진행 중 세션은 복원하지 않고 묻는다
+
+// 세션 시간(분) = 끝 − 시작, 0~240. 시각이 없거나 거꾸로면 0.
+function sessionDurationMin(start, end) {
+  var s = Number(start), e = Number(end);
+  if (!isFinite(s) || !isFinite(e) || e <= s) return 0;
+  return Math.min(SESSION_MAX_MIN, Math.floor((e - s) / 60000));
+}
+
+// 진행 중 세션이 방치됐는가 — 시작한 지 6시간이 넘었다.
+function isStaleSession(session, nowMs) {
+  if (!session || typeof session.startTime !== 'number') return false;
+  var now = (typeof nowMs === 'number') ? nowMs : Date.now();
+  return now - session.startTime > SESSION_STALE_MS;
+}
+
+// 진행 계산에 쓰는 세트인가 — 워밍업·드롭/마이오렙 제외, 횟수 있는 것만.
+function progressSetOf(s) {
+  if (!s || s.isWarmup || s.warmup === true || isSetExtension(s)) return null;
+  var reps = parseInt(s.reps, 10);
+  if (!(reps > 0)) return null;
+  var w = (s.weight === null || s.weight === undefined || s.weight === '') ? null : Number(s.weight);
+  if (w !== null && (isNaN(w) || w <= 0)) w = null;
+  return { weight: w, reps: reps };
+}
+
+// 기록 한 종목의 세트(워밍업 포함 원본) — setsDetail 이 있으면 그것, 없으면 옛 weights·reps 짝.
+function loggedExerciseAllSets(ex) {
+  if (!ex) return [];
+  if (Array.isArray(ex.setsDetail) && ex.setsDetail.length) return ex.setsDetail.filter(Boolean);
+  return loggedExerciseSets(ex);
+}
+
+// 한 종목의 날짜별 진행 — [{ date, topSet:{weight, reps}, e1rm }] 날짜 오름차순.
+// topSet = 그날 가장 무거운 세트(같으면 횟수 많은 것), e1rm = 그날 세트 중 Epley 최고(무게 없는 날은 null).
+// 어시스트(보조 무게) 종목은 1RM 이 성립하지 않아 e1rm = null, topSet = 보조가 가장 적은 세트.
+// days: 오늘(KST) 포함 최근 N일만. 없거나 0이면 전부.
+function getExerciseHistory(name, days, log) {
+  var canon = canonicalExerciseName(name || '');
+  var reverse = isReverseProgression(canon) || isReverseProgression(name);
+  var since = (days > 0) ? addDaysStr(getTodayStr(), -(days - 1)) : null;
+  var list = Array.isArray(log) ? log : ((state && state.data && state.data.workoutLog) || []);
+  var byDate = {};
+  list.forEach(function(w) {
+    if (!w || !w.date || !Array.isArray(w.exercises)) return;
+    if (since && w.date < since) return;
+    w.exercises.forEach(function(ex) {
+      if (!ex || canonicalExerciseName(ex.name || '') !== canon) return;
+      loggedExerciseAllSets(ex).forEach(function(raw) {
+        var s = progressSetOf(raw);
+        if (!s) return;
+        var d = byDate[w.date] || (byDate[w.date] = { date: w.date, topSet: null, e1rm: null });
+        var t = d.topSet;
+        var better;
+        if (!t) better = true;
+        else if (s.weight === null || t.weight === null) better = (t.weight === null && s.weight !== null) || (s.weight === t.weight && s.reps > t.reps);
+        else if (reverse) better = s.weight < t.weight || (s.weight === t.weight && s.reps > t.reps);
+        else better = s.weight > t.weight || (s.weight === t.weight && s.reps > t.reps);
+        if (better) d.topSet = { weight: s.weight, reps: s.reps };
+        if (!reverse && s.weight !== null) {
+          var rm = calculate1RM(s.weight, s.reps);
+          if (d.e1rm === null || rm > d.e1rm) d.e1rm = rm;
+        }
+      });
+    });
+  });
+  return Object.keys(byDate).sort().map(function(k) { return byDate[k]; });
+}
+
+// 그 달(month = 1~12)의 날짜별 웨이트 운동 횟수 { 'YYYY-MM-DD': n }. 운동 없는 날은 키가 없다.
+function getWorkoutCalendar(year, month, log) {
+  var prefix = String(year) + '-' + ('0' + month).slice(-2) + '-';
+  var list = Array.isArray(log) ? log : ((state && state.data && state.data.workoutLog) || []);
+  var out = {};
+  list.forEach(function(w) {
+    if (!w || typeof w.date !== 'string' || w.date.indexOf(prefix) !== 0) return;
+    out[w.date] = (out[w.date] || 0) + 1;
+  });
+  return out;
+}
+
+// 방금 한 세트가 그 종목의 최고 기록인가. log 의 지난 본 세트(워밍업·드롭 제외)와 비교한다.
+// 반환: null(아님·비교할 기록 없음) 또는 종류 배열 — 'weight'(그 종목 최고 무게, 1회 이상) · 'e1rm'(추정 1RM 최고).
+// 무게×횟수 곱은 쓰지 않는다 — 가벼운 무게로 반복만 늘려도 「최고 기록」이 떠서 틀린 신호가 된다.
+// 처음 하는 종목·맨몸·어시스트 종목은 null.
+function detectNewBest(name, set, log) {
+  var s = progressSetOf(set);
+  if (!s || s.weight === null) return null;
+  var canon = canonicalExerciseName(name || '');
+  if (isReverseProgression(canon) || isReverseProgression(name)) return null;
+  var list = Array.isArray(log) ? log : ((state && state.data && state.data.workoutLog) || []);
+  var bestW = null, bestRm = null;
+  list.forEach(function(w) {
+    if (!w || !Array.isArray(w.exercises)) return;
+    w.exercises.forEach(function(ex) {
+      if (!ex || canonicalExerciseName(ex.name || '') !== canon) return;
+      loggedExerciseAllSets(ex).forEach(function(raw) {
+        var p = progressSetOf(raw);
+        if (!p || p.weight === null) return;
+        var rm = calculate1RM(p.weight, p.reps);
+        if (bestW === null || p.weight > bestW) bestW = p.weight;
+        if (bestRm === null || rm > bestRm) bestRm = rm;
+      });
+    });
+  });
+  if (bestW === null) return null;
+  var kinds = [];
+  if (s.weight > bestW + 1e-9) kinds.push('weight');
+  if (calculate1RM(s.weight, s.reps) > bestRm + 1e-9) kinds.push('e1rm');
+  return kinds.length ? kinds : null;
+}
+
+// 기록 → CSV 글자. 세트 한 줄씩: 날짜, 세션, 종목, 세트 번호, 종류(워밍업·본·드롭), 무게, 횟수.
+// 엑셀이 한글을 깨뜨리지 않게 맨 앞에 BOM, 줄 끝은 CRLF. 날짜 오름차순(같은 날은 시작 시각 순).
+// data = { workoutLog } (state.data 를 그대로 넣어도 된다).
+function buildCsvExport(data) {
+  // 수식 주입 막기: = + - @ 탭 CR 로 시작하는 칸은 앞에 ' 를 붙인다(엑셀이 수식으로 읽지 않게).
+  // 음수가 아닌 숫자 칸(무게·횟수·세트 번호)은 그대로.
+  function cell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s) && !(typeof v === 'number' && v >= 0)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  var rows = [['날짜', '세션', '종목', '세트 번호', '종류', '무게(kg)', '횟수']];
+  var list = ((data && data.workoutLog) || []).slice().sort(function(a, b) {
+    var byDate = String((a && a.date) || '').localeCompare(String((b && b.date) || ''));
+    if (byDate !== 0) return byDate;
+    return ((a && a.startTime) || 0) - ((b && b.startTime) || 0);
+  });
+  list.forEach(function(w) {
+    if (!w || !Array.isArray(w.exercises)) return;
+    var session = w.sessionName || w.sessionKr || w.session || '';
+    w.exercises.forEach(function(ex) {
+      if (!ex) return;
+      var workNo = 0;   // 세트 번호는 본 세트만 1부터 — 워밍업·드롭은 빈칸
+      loggedExerciseAllSets(ex).forEach(function(s) {
+        var kind = (s.isWarmup || s.warmup === true) ? '워밍업' : (isSetExtension(s) ? '드롭' : '본');
+        var reps = parseInt(s.reps, 10);
+        rows.push([w.date || '', session, ex.name || '', kind === '본' ? ++workNo : '', kind, formatWeight(s.weight), isNaN(reps) ? '' : reps]);
+      });
+    });
+  });
+  return '\uFEFF' + rows.map(function(r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n';
 }
 
 // ═══════════════════════════════════════════════

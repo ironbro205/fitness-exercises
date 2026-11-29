@@ -1,0 +1,194 @@
+/* css/mobility.css — 웜업 · 스트레칭 */
+/* ═══════════════════════════════════════════════
+   웜업 · 스트레칭 타이머 가이드 — 시안 A 「불씨」 휴식 화면(s4) 언어
+   docs/research/warmup-stretching.md §6-D (화면 구성)
+   머리(닫기·제목·소리) → 동작 이름 → 큰 링 + 큰 숫자 → 준비·동작·기준 → 다음 → 알약 단추 둘.
+   강조색은 남은 시간(횟수) 숫자·링과 「완료」 단추뿐이다.
+   ═══════════════════════════════════════════════ */
+
+.mob-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-left: 20px;
+  padding-right: 20px;
+  background: var(--bg);
+  color: var(--text);
+  word-break: keep-all;
+}
+
+/* 머리 — 닫기 | 제목 | 소리. 누를 곳은 44×44. */
+.mob-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -4px;
+}
+.mob-head-btn { background: var(--surface); color: var(--text); flex: none; }
+.mob-head-btn:active { background: var(--surface-2); }
+.mob-head-btn.is-off { color: var(--text-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.mob-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mob-title b { font-size: 17px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.mob-title > span { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+.mob-body { display: flex; flex-direction: column; }
+
+/* 동작 이름이 주인공 — 28px. 좌우 동작은 「· 왼쪽」 이 붙어 두 줄이 될 수 있다. */
+.mobility-name {
+  margin-top: 20px;
+  font-family: var(--font-ko);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  word-break: keep-all;
+}
+
+.mobility-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* 큰 링 — 남은 양만큼 호. 크기는 JS 가 지름으로 적는다(220). */
+.mobility-ring { position: relative; margin: 18px auto 0; flex: none; }
+.mobility-ring svg { display: block; }
+.mobility-ring-bg { stroke: var(--surface-2); }
+.mobility-ring-fg { stroke: var(--accent); transition: stroke-dasharray 0.25s linear; }
+.mobility-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.mobility-amount {
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent);
+}
+.mobility-amount-unit {
+  color: var(--text-muted);
+  font-family: var(--font-ko);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-left: 2px;
+}
+.mobility-ring-sub {
+  margin-top: 10px;
+  min-height: 20px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.mobility-ring-total { font-size: 16px; font-weight: 600; color: var(--text); }
+
+/* 전환 3초 전 예고 — 링 아래 줄(전체 시간 자리)을 잠깐 바꿔 쓴다. 자리가 같아 화면이 흔들리지 않는다. */
+.mobility-precue {
+  color: var(--warn);
+  font-weight: 700;
+  font-size: 14px;
+}
+.mobility-precue[hidden], #mob-total[hidden] { display: none; }
+
+/* 설명 목록 — 준비 / 동작 / 기준. 면 하나에 작은 줄로. */
+.mobility-steps {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.mobility-step {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-top: 10px;
+}
+.mobility-step:first-child { margin-top: 0; }
+.mobility-step-label {
+  flex: 0 0 auto;
+  width: 28px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.mobility-step-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: keep-all;
+}
+.mobility-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--warn);
+  word-break: keep-all;
+}
+.mobility-warn svg { flex: none; margin-top: 2px; }
+
+/* 다음 동작 한 줄 — 휴식 화면의 「방금 한 세트」 줄과 같은 무게 */
+.mobility-next {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.mobility-next-k { flex: none; font-size: 13px; font-weight: 600; }
+.mobility-next-v { flex: 1; min-width: 0; color: var(--text); font-weight: 600; }
+.mobility-next-amt { flex: none; color: var(--text-muted); font-weight: 600; }
+
+/* 진행 단추 줄 — 설명이 길어 접힘선 아래로 내려가도 화면 아래에 붙어 항상 누를 수 있다. */
+.mobility-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+  padding: 16px 0 calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+.mobility-actions .btn { height: 56px; font-size: 16px; }
+.mobility-skip {
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.mobility-skip:active { background: var(--surface); }
+.mobility-actions .mobility-done { font-size: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mobility-ring-fg { transition: none; }
+}
+
+/* 완료 화면의 "정리 스트레칭" 진입 카드 (screen-session.js 가 쓴다) */
+.mobility-cta {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  text-align: left;
+  cursor: pointer;
+}

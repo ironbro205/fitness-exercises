@@ -1,6 +1,6 @@
 // LOCAL DEVELOPMENT ONLY — never deployed. Vercel serves the static files and api/*.mjs itself.
 // Zero-dependency node:http server: static files from the repo root (index.html by default)
-// plus /api/snapshot, /api/plan and /api/mcp/<code> wired to the same modules Vercel runs.
+// plus /api/snapshot, /api/plan, /api/backup and /api/mcp/<code> wired to the same modules Vercel runs.
 // Uses the in-memory store unless CONNECTOR_STORE is set. Needs HEALTH_SYNC_TOKEN (20+ chars).
 //   HEALTH_SYNC_TOKEN=<code> node scripts/dev-server.mjs      (PORT defaults to 8765)
 import http from 'node:http';
@@ -34,6 +34,7 @@ function loadModule(rel) {
 function routeApi(pathname) {
   if (pathname === '/api/snapshot') return 'api/snapshot.mjs';
   if (pathname === '/api/plan') return 'api/plan.mjs';
+  if (pathname === '/api/backup') return 'api/backup.mjs';
   if (/^\/api\/mcp\/[^/]+\/?$/.test(pathname)) return 'api/mcp/[token].mjs';
   return null;
 }
@@ -89,6 +90,12 @@ var server = http.createServer(function (req, res) {
   var mod = routeApi(pathname);
   if (!mod) { serveStatic(req, res, pathname); return; }
   loadModule(mod).then(function (m) {
+    // Local testing only: `X-Dev-Now: <ISO time>` lets /api/backup save under another KST day
+    // (several day files from one session). The deployed function never reads this header.
+    var devNow = req.headers['x-dev-now'];
+    if (mod === 'api/backup.mjs' && devNow && !isNaN(Date.parse(devNow))) {
+      return m.handleBackup(toWebRequest(req), { now: new Date(devNow) });
+    }
     return m.default.fetch(toWebRequest(req));
   }).then(function (response) {
     return sendWebResponse(res, response);

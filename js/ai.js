@@ -34,7 +34,8 @@ function getSyncToken() {
 function getClaudeSyncState() {
   var s = storage.get(KEYS.CLAUDE_SYNC, null);
   // 옛 버전이 남긴 lastImportedRoutineId 는 읽지 않는다(여기 없는 키는 버려진다).
-  var base = { lastUploadAt: null, lastUploadHash: null, lastImportedCardioId: null };
+  var base = { lastUploadAt: null, lastUploadHash: null, lastImportedCardioId: null,
+    lastBackupDay: null, lastBackupAt: null, lastBackupHash: null };   // 서버 백업(uploadServerBackup)
   if (s && typeof s === 'object' && !Array.isArray(s)) {
     Object.keys(base).forEach(function(k) { if (s[k] !== undefined) base[k] = s[k]; });
   }
@@ -323,6 +324,92 @@ function uploadClaudeSnapshot(opts) {
   }).catch(function() { return { ok: false }; });
 }
 
+// ── 서버 백업 (복구 수단 — api/backup.mjs) ─────────────────────────────────────
+// 내보내기 파일과 같은 모양(buildBackupObject)을 서버에 하루 한 번 올린다. 내용이 같으면(해시) 건너뛴다.
+// 코드가 없으면 요청 없음. 실패는 조용히 — 결과만 돌려주고, [지금 보내기](force)일 때 화면이 토스트를 띄운다.
+var SERVER_BACKUP_MAX_BYTES = 4 * 1024 * 1024;   // 서버 한도와 같게
+
+function serverBackupHash(backup) {
+  return claudeSnapshotHash({ data: backup && backup.data, version: backup && backup.version });
+}
+
+// 서버 한도는 바이트로 잰다 — 한글은 글자 하나가 3바이트라 글자 수로 재면 한도를 넘긴 채 보낸다.
+// TextEncoder 가 없는 옛 브라우저는 글자 수(기존 방식).
+function serverBackupByteLength(text) {
+  try {
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).length;
+  } catch (e) {}
+  return text.length;
+}
+
+// 반환: Promise<{ ok, skipped?, status? }>
+function uploadServerBackup(opts) {
+  var force = !!(opts && opts.force);
+  var token = getSyncToken();
+  if (!token) return Promise.resolve({ ok: false, skipped: 'no_token' });
+  if (!claudeCanFetch()) return Promise.resolve({ ok: false, skipped: 'no_fetch' });
+  var backup, body, hash;
+  try {
+    backup = buildBackupObject();
+    body = JSON.stringify(backup);
+    hash = serverBackupHash(backup);
+  } catch (e) {
+    return Promise.resolve({ ok: false, skipped: 'build_error' });
+  }
+  var today = getTodayStr();
+  var st = getClaudeSyncState();
+  if (!force && st.lastBackupHash === hash) return Promise.resolve({ ok: true, skipped: 'unchanged' });
+  if (!force && st.lastBackupDay === today) return Promise.resolve({ ok: true, skipped: 'today' });
+  if (serverBackupByteLength(body) > SERVER_BACKUP_MAX_BYTES) return Promise.resolve({ ok: false, skipped: 'too_large' });
+  var req;
+  try {
+    req = fetch('/api/backup', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: body
+    });
+  } catch (e) {
+    return Promise.resolve({ ok: false });
+  }
+  return Promise.resolve(req).then(function(res) {
+    if (!res || !res.ok) return { ok: false, status: res ? res.status : 0 };
+    setClaudeSyncState({ lastBackupDay: today, lastBackupAt: backup.exportedAt, lastBackupHash: hash });
+    return { ok: true, status: res.status };
+  }).catch(function() { return { ok: false }; });
+}
+
+// 서버 백업을 받아 온다(되살리기용 — 저장소는 건드리지 않는다).
+// opts 없음 → 가장 최근(latest) / { list: true } → 날짜 목록 / { date: 'YYYY-MM-DD' } → 그 날짜 파일
+// ('latest' 는 가장 최근과 같다 — 목록의 date:'latest' 항목).
+// 반환: Promise<{ ok, backup?, list?, status?, skipped? }> — backup 은 restoreFromBackup 에 그대로 넣는다.
+// list = [{ date, workouts, exportedAt, latest }] 최신 먼저(서버 순서 그대로).
+function fetchServerBackup(opts) {
+  var token = getSyncToken();
+  if (!token) return Promise.resolve({ ok: false, skipped: 'no_token' });
+  if (!claudeCanFetch()) return Promise.resolve({ ok: false, skipped: 'no_fetch' });
+  var wantList = !!(opts && opts.list);
+  var date = opts && typeof opts.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.date) ? opts.date : null;
+  var url = wantList ? '/api/backup?list=1' : (date ? '/api/backup?date=' + date : '/api/backup');
+  var req;
+  try {
+    req = fetch(url, { method: 'GET', cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token } });
+  } catch (e) {
+    return Promise.resolve({ ok: false });
+  }
+  return Promise.resolve(req).then(function(res) {
+    if (!res || !res.ok) return { ok: false, status: res ? res.status : 0 };
+    return res.json().then(function(body) {
+      if (wantList) {
+        if (!Array.isArray(body)) return { ok: false, status: res.status };
+        return { ok: true, status: res.status, list: body.filter(function(e) { return e && typeof e.date === 'string'; }) };
+      }
+      if (!body || body.app !== 'fitness' || !body.data || typeof body.data !== 'object') return { ok: false, status: res.status };
+      return { ok: true, status: res.status, backup: body };
+    });
+  }).catch(function() { return { ok: false }; });
+}
+
 function claudeValidCardio(p) {
   return !!(p && typeof p === 'object' && typeof p.id === 'string' && p.id &&
     (p.mode === 'interval' || p.mode === 'walk') && Array.isArray(p.segments) && p.segments.length);
@@ -503,12 +590,13 @@ function isClaudeSession() {
 
 function claudeWeightText(w, assist) {
   if (w === null || w === undefined) return '맨몸';
-  return (assist ? '보조 ' : '') + w + 'kg';
+  return (assist ? '보조 ' : '') + formatWeight(w) + 'kg';
 }
 
-// 화면에 적는 무게 = 세션이 실제로 만들 세트와 같은 숫자(장비 단위 스냅). 저장된 원값은 그대로 둔다.
+// 화면에 적는 무게 = 세션이 실제로 만들 세트와 같은 숫자. Claude 가 적은 무게는 장비 단위로 맞추지 않는다
+// (사용자 결정 6 — 62.5 는 62.5). 부동소수 꼬리만 roundUserWeight 로 지운다. name 은 옛 호출 모양 호환.
 function claudeShownWeight(w, name) {
-  return (typeof w === 'number') ? snapWeightToEquipment(w, name) : w;
+  return (typeof w === 'number') ? roundUserWeight(w) : w;
 }
 
 // 세트 요약 한 줄: '워밍업 2 · 60kg×8 · 55kg×10×2' (같은 무게×반복이 이어지면 ×N)
@@ -556,7 +644,7 @@ function claudeShiftReps(reps, delta) {
   return (g.high > g.low) ? (lo + '-' + hi) : String(lo);
 }
 
-// Claude 종목 편집. field: 'weight'(작업 세트 전부 같은 폭 · 워밍업 제외 · 장비 단위) |
+// Claude 종목 편집. field: 'weight'(작업 세트 전부 같은 폭 · 워밍업 제외 · 반올림 없이 정확히 ±) |
 // 'reps'(작업 세트 전부) | 'sets'(+1 = 마지막 작업 세트 복제 / −1 = 삭제, 최소 1). 반환: 바뀌었는가.
 var CLAUDE_EDIT_MAX_SETS = 10;
 function applyClaudeExerciseEdit(ex, field, delta) {
@@ -567,7 +655,7 @@ function applyClaudeExerciseEdit(ex, field, delta) {
       if (!s || s.warmup) return;
       if (typeof s.weight !== 'number' && delta <= 0) return;   // 맨몸(무게 없음)은 내려갈 곳이 없다
       var base = (typeof s.weight === 'number') ? s.weight : 0;
-      var w = snapWeightToEquipment(Math.max(0, base + delta), ex.name);
+      var w = roundUserWeight(Math.max(0, base + delta));   // 손 편집 — 장비 단위로 맞추지 않는다
       if (w !== s.weight) { s.weight = w; changed = true; }
     });
   } else if (field === 'reps') {
@@ -595,7 +683,7 @@ function applyClaudeExerciseEdit(ex, field, delta) {
 
 // ── Claude 세션 종목 편집 (운동 중) ──
 // 남은(미완료) 세트만 손댄다. 워밍업 추가·세트법 재배정·휴식 재계산은 하지 않는다(설계서 결정 5).
-// field: 'weight'(미완료 작업 세트 전부 같은 폭 · 장비 단위) | 'reps'(미완료 작업 세트 전부) |
+// field: 'weight'(미완료 작업 세트 전부 같은 폭 · 반올림 없이 정확히 ±) | 'reps'(미완료 작업 세트 전부) |
 // 'sets'(+1 = 마지막 작업 세트 복제 / −1 = 마지막 미완료 작업 세트 삭제, 작업 세트 최소 1). 반환: 바뀌었는가.
 function claudePendingWorkSets(ex) {
   return ((ex && ex.sets) || []).filter(function(st) { return st && !st.completed && !st.isWarmup; });
@@ -645,7 +733,7 @@ function applyClaudeSessionEdit(ex, field, delta) {
     claudePendingWorkSets(ex).forEach(function(st) {
       if (typeof st.weight !== 'number' && delta <= 0) return;   // 맨몸(무게 없음)은 내려갈 곳이 없다
       var base = (typeof st.weight === 'number') ? st.weight : 0;
-      var w = snapWeightToEquipment(Math.max(0, base + delta), ex.name);
+      var w = roundUserWeight(Math.max(0, base + delta));   // 손 편집 — 장비 단위로 맞추지 않는다
       if (w !== st.weight) { st.weight = w; changed = true; }
     });
   } else if (field === 'reps') {
@@ -704,14 +792,14 @@ function claudeLastHardestWeight(name) {
   return ws.length ? hardestWeight(name, ws) : null;
 }
 
-// Claude 종목 → 세션 종목. 세트는 받은 그대로(무게만 장비 단위 스냅).
+// Claude 종목 → 세션 종목. 세트는 받은 그대로(무게도 장비 단위로 맞추지 않는다 — 사용자 결정 6).
 function buildClaudeSessionExercise(ex) {
   var name = ex.name;
   var info = EXERCISE_BODY_PART_MAP[name] || getExercisePart(name);
   var lows = [], highs = [];
   var sets = ex.claudeSets.map(function(cs) {
     var g = claudeRepsRange(cs.reps) || { low: 0, high: 0 };
-    var w = (cs.weight === null || cs.weight === undefined) ? null : snapWeightToEquipment(Number(cs.weight), name);
+    var w = (cs.weight === null || cs.weight === undefined) ? null : roundUserWeight(Number(cs.weight));
     var row = { weight: w, reps: g.low, repsTarget: g.low, isWarmup: cs.warmup === true, completed: false,
                 role: cs.warmup === true ? 'warmup' : 'work' };
     if (g.high > g.low) { row.repsMin = g.low; row.repsMax = g.high; }

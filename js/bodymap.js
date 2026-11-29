@@ -275,7 +275,7 @@ function buildMuscleMapBlock(exerciseName, opts) {
     return '<details class="note mm-fold"' + (opts.foldOpen ? ' open' : '')
       + (opts.foldToggle ? ' ontoggle="' + opts.foldToggle + '"' : '') + '>'
       + '<summary>' + (typeof icon === 'function' ? icon('info', 13) : '')
-        + '<span class="note-summary-text">자극 근육 — ' + escapeHtml(names) + '</span>'
+        + '<span class="note-summary-text">자극 근육, ' + escapeHtml(names) + '</span>'
         + '<span class="note-caret">' + (typeof icon === 'function' ? icon('chevron', 12) : '') + '</span>'
       + '</summary>'
       + '<div class="note-body" style="padding-left:0;">' + buildMuscleMapBlock(exerciseName, { compact: opts.compact }) + '</div>'
@@ -309,14 +309,15 @@ function buildMuscleMapZoomHtml() {
   if (!muscles) return '';
 
   return '<div class="mm-zoom-overlay" onclick="closeMuscleMapZoom()">'
-    + '<div class="mm-zoom-card" onclick="event.stopPropagation()">'
-      + '<div class="mm-zoom-head">'
-        + '<div>'
-          + '<p class="text-[11px] font-mono text-stone-500 uppercase tracking-widest">자극 근육</p>'
-          + '<p class="font-bebas text-2xl mt-1">' + escapeHtml(name) + '</p>'
+    + '<div class="mm-zoom-card" role="dialog" aria-modal="true" aria-labelledby="mm-zoom-title" onclick="event.stopPropagation()">'
+      // 머리는 세트 편집 시트와 같은 부품(작은 제목 · 종목 이름 · 44px 원형 닫기)
+      + '<div class="se-head">'
+        + '<div class="se-head-txt">'
+          + '<p class="se-kicker">자극 근육</p>'
+          + '<p id="mm-zoom-title" class="se-title">' + escapeHtml(name) + '</p>'
         + '</div>'
-        + '<button class="session-header-btn" onclick="closeMuscleMapZoom()" aria-label="닫기">'
-          + (typeof icon === 'function' ? icon('close', 18) : '×')
+        + '<button type="button" class="btn btn-icon se-close" onclick="closeMuscleMapZoom()" aria-label="닫기">'
+          + (typeof icon === 'function' ? icon('close', 22) : '×')
         + '</button>'
       + '</div>'
       + '<div class="mm-views mm-views-lg">'
