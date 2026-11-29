@@ -228,12 +228,14 @@ test('추이: 실질 부하 = 체중 − 보조 (프로필 체중이 없으면 n
 });
 
 // ═══ 6. PR 문구 ═══
-test('PR 문구: 어시스트는 "보조 −5kg"이 신기록, 정방향은 "+5.0kg"', () => {
+// 2026-11-29: 무게 글자는 formatWeight(끝자리 0 없이)로 통일 — 옛 기대 '+5.0kg' → '+5kg'
+test('PR 문구: 어시스트는 "보조 −5kg"이 신기록, 정방향은 "+5kg"', () => {
   const revPR = { exerciseName: '어시스트 풀업', weight: 35, previousWeight: 40, reps: 8 };
   assert.equal(app.formatPRDelta(revPR), '보조 −5kg');
   assert.match(app.formatPRChange(revPR), /보조 40kg → 보조 35kg/);
 
   const fwdPR = { exerciseName: '레그 프레스', weight: 155, previousWeight: 150, reps: 8 };
-  assert.equal(app.formatPRDelta(fwdPR), '+5.0kg');
+  assert.equal(app.formatPRDelta(fwdPR), '+5kg');
+  assert.equal(app.formatPRDelta({ exerciseName: '레그 프레스', weight: 152.5, previousWeight: 150, reps: 8 }), '+2.5kg');
 });
 

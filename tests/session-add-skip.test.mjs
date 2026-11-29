@@ -295,14 +295,14 @@ test('종목 고르기 시트는 모드에 따라 버튼 문구와 동작이 바
   assert.ok(swapHtml.includes('swapCurrentExercise('));
   // #59에서 줄마다 붙던 '교체 →' 글자는 공용 chevron 아이콘 하나로 바뀌었다(그 글자가 목록의 배경이 돼서).
   // 그래서 모드 차이는 이제 ① 누를 함수 ② "목록에 없는 이름" 카드의 문구에만 남는다 — 그 둘을 본다.
-  assert.ok(app.buildSwapListHtml('듣도보도못한종목').includes('이 이름 그대로 교체'));
+  assert.ok(app.buildSwapListHtml('듣도보도못한종목').includes('이 이름 그대로 바꿔요'));
 
   app.openExerciseAdd();
   assert.equal(app.state.exercisePickerMode, 'add');
   assert.equal(app.state.exerciseMenuOpen, false, '메뉴는 시트를 열면 닫힌다');
   const addHtml = app.buildSwapListHtml('');
   assert.ok(addHtml.includes('addExerciseAfterCurrent('));
-  assert.ok(app.buildSwapListHtml('듣도보도못한종목').includes('이 이름 그대로 추가'));
+  assert.ok(app.buildSwapListHtml('듣도보도못한종목').includes('이 이름 그대로 추가해요'));
   assert.ok(!addHtml.includes('swapCurrentExercise('));
 
   app.closeExerciseSwap();
@@ -327,7 +327,7 @@ test('검색해서 목록에 없는 이름을 넣으면 그 이름 그대로 추
   app.openExerciseAdd();
   const html = app.buildSwapListHtml('사장님표 특수 운동');
   assert.ok(html.includes('addExerciseAfterCurrent(String(state._swapQuery'));
-  assert.ok(html.includes('이 이름 그대로 추가'));
+  assert.ok(html.includes('이 이름 그대로 추가해요'));
   app.closeExerciseSwap();
 });
 

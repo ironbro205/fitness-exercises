@@ -1,4 +1,4 @@
-// js/data.js — 정적 데이터 테이블 (운동·세션·부위 맵, 아이콘)
+// js/data.js — 정적 데이터 테이블 (운동·세션·부위 맵)
 'use strict';
 // ═══════════════════════════════════════════════
 // 기본 프로필
@@ -7,44 +7,6 @@ var DEFAULT_PROFILE = {
   age: 37,
   height: 170,
   weight: 77.5
-};
-
-// ═══════════════════════════════════════════════
-// 아이콘 (SVG)
-// ═══════════════════════════════════════════════
-var ICONS = {
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
-  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M3 9a2 2 0 1 1 0 6"/><path d="M21 9a2 2 0 1 0 0 6"/><rect x="6" y="6" width="2" height="12" rx="1"/><rect x="16" y="6" width="2" height="12" rx="1"/></svg>',
-  apple: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a2 2 0 1 1 4 0v1a2 2 0 1 1-4 0V4z"/><path d="M5 12a7 7 0 1 1 14 0v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8z"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
-  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-  msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
-  scale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
-  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
-  arrowLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
-  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-  dots: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
-  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v9h9"/></svg>',
-  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
-  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><polyline points="7 14 12 9 17 14"/><line x1="12" y1="9" x2="12" y2="21"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
-  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
-  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
-  key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
-  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
-  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-  units: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
-  // 유산소(러닝) — RUNNING 탭·유산소 화면용 (개편 2단계). screens.js가 icon('running')/icon('treadmill')로 사용.
-  running: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1"/><path d="M4 17l5 1 .75-1.5"/><path d="M15 21v-4l-4-3 1-6"/><path d="M7 12V9l5-1 3 3 3 1"/></svg>',
-  treadmill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h11l4-9"/><path d="M14.5 5H21"/><path d="M4 14v4h10v-4"/></svg>'
 };
 
 // 세션별 데이터
@@ -59,7 +21,7 @@ var INITIAL_1RM = {
   '리버스 브이 스쿼트': 156,
   '머신 레그 익스텐션': 84.5,
   '바벨 루마니안 데드리프트': 76,
-  '머신 라잉 레그 컬': 60,
+  '라잉 레그 컬': 60,
   '머신 힙 쓰러스트': 53.33,
   '머신 힙 어브덕션': 94.5,
   '덤벨 불가리안 스플릿 스쿼트': 35.47,
@@ -133,7 +95,28 @@ var EXERCISE_ALIASES_1RM = {
   '레그 익스텐션': '머신 레그 익스텐션',
   '스티프 레그 데드리프트': '스티프 데드리프트',
   '스티프 레그드 데드리프트': '스티프 데드리프트',
-  '머신 사이드 레터럴 레이즈': '머신 레터럴 레이즈'
+  '머신 사이드 레터럴 레이즈': '머신 레터럴 레이즈',
+  // 2026-11-29 이름 정리 — 실제 기록에 흩어진 표기를 정본 하나로 (docs/big-update-plan.md 묶음 1).
+  // 옛 기록은 init() 의 migrateExerciseNames 가 한 번 정본으로 바꾼다. 표는 그 뒤의 새 입력도 흡수한다.
+  '리스트컬': '바벨 리스트 컬',
+  '리스트 컬': '바벨 리스트 컬',
+  '리버스 리스트 컬': '리버스 바벨 리스트 컬',
+  '라잉 레그컬': '라잉 레그 컬',
+  '머신 라잉 레그 컬': '라잉 레그 컬',
+  '햄스트링 컬': '라잉 레그 컬',
+  '케이블 푸시다운': '케이블 푸시 다운',
+  '플레이트 랫 풀다운': '플레이트 랫 풀 다운',
+  '원 암 레터럴 레이즈 머신': '머신 원 암 레터럴 레이즈',
+  '케이블 페이스 풀': '페이스 풀',
+  '스미스 벤치 프레스': '스미스 머신 벤치 프레스',
+  '스미스 숄더 프레스': '스미스 머신 오버헤드 프레스',
+  '스미스 업라이트 로우': '업라이트 로우',
+  '바벨 리버스 컬': '이지 바 리버스 컬',
+  '바벨 스티프 레그 데드리프트': '스티프 데드리프트',
+  '힙 어브덕션': '머신 힙 어브덕션',
+  '힙 쓰러스트': '머신 힙 쓰러스트',
+  '루마니안 데드리프트': '바벨 루마니안 데드리프트',
+  '덤벨 풀오버': '풀오버'
   // 제거: '인클라인 덤벨 컬' → '인클라인 덤벨 컬' (자기 자신 무의미)
   // 제거: '시티드 햄스트링 컬' → '머신 라잉 레그 컬' (다른 운동 - 시티드/라잉 자세 다름)
   // 제거: '힙 어덕션' → '머신 힙 어브덕션' (어덕션=내전근 vs 어브덕션=둔근, 정반대 운동)
@@ -143,7 +126,7 @@ var EXERCISE_ALIASES_1RM = {
 var SESSIONS = {
   push: {
     name: 'PUSH',
-    description: '가슴 · 어깨 · 삼두',
+    description: '가슴, 어깨, 삼두',
     duration: 50,
     exerciseCount: 6,
     setCount: 18,
@@ -192,7 +175,7 @@ var SESSIONS = {
   },
   upper: {
     name: 'UPPER',
-    description: '상체 전체 · 가슴·등·어깨·팔',
+    description: '상체 전체 · 가슴, 등, 어깨, 팔',
     duration: 55,
     exerciseCount: 6,
     setCount: 18,
@@ -222,11 +205,6 @@ var SESSIONS = {
 };
 
 // ═══════════════════════════════════════════════
-// 코치 시스템 (Claude Sonnet 4.6)
-// ═══════════════════════════════════════════════
-
-// 사용자 데이터 컨텍스트 생성 (코치가 알아야 할 모든 정보)
-// ═══════════════════════════════════════════════
 // 보유 장비 (사용자 헬스장) — 종목 추천 필터의 단일 원천
 // ═══════════════════════════════════════════════
 // 모든 종목은 EXERCISE_BODY_PART_MAP의 equipment 필드로 여기 id 하나를 가리킨다.
@@ -237,6 +215,7 @@ var SESSIONS = {
 //         'inferred' = 사용자 목록엔 없지만 기존 1RM 기록(INITIAL_1RM)으로 보유가 증명된 장비
 //         'universal'= 장비가 필요 없음(맨몸)
 //         'none'     = 보유하지 않음
+// plateLoaded: 원판을 끼우는 기구 — 적는 무게는 양쪽 원판의 합이다(사용자 결정 2, isPlateLoaded).
 var GYM_EQUIPMENT = {
   // ── 장비 불필요 ──
   bodyweight:                 { kr: '맨몸',                          owned: true,  source: 'universal' },
@@ -250,34 +229,34 @@ var GYM_EQUIPMENT = {
   // ── 사용자 확인 머신 ──
   assist_machine:             { kr: '어시스트 기구(풀업·딥스)',        owned: true,  source: 'stated' },
   chest_press_machine:        { kr: '체스트 프레스 머신',              owned: true,  source: 'stated' },
-  hammer_chest_press:         { kr: '해머 체스트 프레스 머신',          owned: true,  source: 'stated' },
-  hammer_incline_chest_press: { kr: '해머 인클라인 체스트 프레스 머신',  owned: true,  source: 'stated' },
+  hammer_chest_press:         { kr: '해머 체스트 프레스 머신',          owned: true,  source: 'stated', plateLoaded: true },
+  hammer_incline_chest_press: { kr: '해머 인클라인 체스트 프레스 머신',  owned: true,  source: 'stated', plateLoaded: true },
   incline_barbell_press:      { kr: '인클라인 바벨 프레스 기구',        owned: true,  source: 'stated' },
   shoulder_press_machine:     { kr: '숄더 프레스 머신',                owned: true,  source: 'stated' },
   lat_pulldown:               { kr: '랫풀다운 머신',                  owned: true,  source: 'stated' },
-  plate_lat_pulldown:         { kr: '플레이트 랫풀다운 머신',           owned: true,  source: 'stated' },
+  plate_lat_pulldown:         { kr: '플레이트 랫풀다운 머신',           owned: true,  source: 'stated', plateLoaded: true },
   wide_pulldown_rear:         { kr: '와이드 풀다운 리어 머신',          owned: true,  source: 'stated' },
   seated_row_machine:         { kr: '시티드 로우 머신',                owned: true,  source: 'stated' },
   cable_row_machine:          { kr: '케이블 로우 머신',                owned: true,  source: 'stated' },
-  hammer_row:                 { kr: '해머 로우 머신',                  owned: true,  source: 'stated' },
-  t_bar_row:                  { kr: 'T바 로우 머신(체스트 고정 없음)',   owned: true,  source: 'stated' },
-  hack_squat:                 { kr: '핵스쿼트 머신',                  owned: true,  source: 'stated' },
-  leg_press:                  { kr: '레그프레스 머신',                 owned: true,  source: 'stated' },
-  v_squat:                    { kr: '브이스쿼트 머신',                 owned: true,  source: 'stated' },
+  hammer_row:                 { kr: '해머 로우 머신',                  owned: true,  source: 'stated', plateLoaded: true },
+  t_bar_row:                  { kr: 'T바 로우 머신(체스트 고정 없음)',   owned: true,  source: 'stated', plateLoaded: true },
+  hack_squat:                 { kr: '핵스쿼트 머신',                  owned: true,  source: 'stated', plateLoaded: true },
+  leg_press:                  { kr: '레그프레스 머신',                 owned: true,  source: 'stated', plateLoaded: true },
+  v_squat:                    { kr: '브이스쿼트 머신',                 owned: true,  source: 'stated', plateLoaded: true },
   leg_extension:              { kr: '레그익스텐션 머신',               owned: true,  source: 'stated' },
   leg_curl:                   { kr: '레그컬 머신(라잉·시티드)',         owned: true,  source: 'stated' },
   hip_thrust_machine:         { kr: '힙쓰러스트 머신',                 owned: true,  source: 'stated' },
   adduction_machine:          { kr: '이너타이(힙 어덕션) 머신',         owned: true,  source: 'stated' },
   lateral_raise_machine:      { kr: '레터럴 레이즈 머신',              owned: true,  source: 'stated' },
 
-  // ── 사용자 목록엔 없지만 기존 1RM 기록으로 보유가 확인된 장비 ──
+  // ── 기존 1RM 기록으로 보유가 확인됐고, 2026-11-29 사용자가 보유를 확인한 장비 ──
   // (임의로 지우면 사용자의 실제 기록·PR이 있는 종목이 추천에서 사라진다)
-  pec_deck:                   { kr: '펙 덱 머신',                     owned: true,  source: 'inferred' },
-  rear_pec_deck:              { kr: '리버스 펙 덱 머신',               owned: true,  source: 'inferred' },
-  ab_crunch_machine:          { kr: '복근 크런치 머신',                owned: true,  source: 'inferred' },
-  abduction_machine:          { kr: '힙 어브덕션 머신',                owned: true,  source: 'inferred' },
-  preacher_bench:             { kr: '프리처 컬 벤치',                  owned: true,  source: 'inferred' },
-  band:                       { kr: '탄력 밴드',                      owned: true,  source: 'inferred' },
+  pec_deck:                   { kr: '펙 덱 머신',                     owned: true,  source: 'stated' },
+  rear_pec_deck:              { kr: '리버스 펙 덱 머신',               owned: true,  source: 'stated' },
+  ab_crunch_machine:          { kr: '복근 크런치 머신',                owned: true,  source: 'stated' },
+  abduction_machine:          { kr: '힙 어브덕션 머신',                owned: true,  source: 'stated' },
+  preacher_bench:             { kr: '프리처 컬 벤치',                  owned: true,  source: 'stated' },
+  band:                       { kr: '탄력 밴드',                      owned: true,  source: 'stated' },
 
   // ── 미보유 (이 장비를 쓰는 종목은 추천되지 않는다) ──
   calf_machine:               { kr: '전용 카프 레이즈 머신',            owned: false, source: 'none' }
@@ -324,6 +303,9 @@ var EXERCISE_BODY_PART_MAP = {
   '리버스 펙 덱 플라이': { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false, mainEligible: false, equipment: 'rear_pec_deck' },
   '원암 리버스 펙 덱 플라이': { primary: 'shoulders_rear', secondary: [], compound: false, mainEligible: false, equipment: 'rear_pec_deck', unilateral: true },
   '페이스 풀': { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false, mainEligible: false, equipment: 'cable' },
+  '케이블 Y 레이즈': { primary: 'shoulders_rear', secondary: ['traps'], compound: false, mainEligible: false, equipment: 'cable' },
+  '케이블 리어 델트 플라이': { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false, mainEligible: false, equipment: 'cable' },
+  '체스트 서포티드 덤벨 리어 델트 레이즈': { primary: 'shoulders_rear', secondary: ['upper_back'], compound: false, mainEligible: false, equipment: 'dumbbell' },
   '스미스 머신 오버헤드 프레스': { primary: 'shoulders_front', secondary: ['triceps'], compound: true, mainEligible: true, equipment: 'smith' },
   '바벨 오버헤드 프레스': { primary: 'shoulders_front', secondary: ['triceps'], compound: true, mainEligible: true, equipment: 'barbell' },
   
@@ -331,13 +313,14 @@ var EXERCISE_BODY_PART_MAP = {
   '케이블 푸시 다운': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable' },
   '트라이셉스 푸시다운': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable' },
   '케이블 오버헤드 트라이셉스 익스텐션': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'cable' },
-  '케이블 트라이셉스 킥백': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable' },
+  '케이블 트라이셉스 킥백': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable', unilateral: true },
   // 프리웨이트 삼두 고립. 이 둘이 들어오기 전까지 삼두 고립은 전부 케이블이라, 케이블이 붐비면 대체가 없었다.
   // stretched: 팔을 머리 쪽으로 넘길수록 장두가 늘어난 위치에서 부하를 받는다. 신장 강조의 정도는
   // 오버헤드 > 라잉 > 푸시다운 순이다 (Maeo 2022: 오버헤드 12주 장두 +28.5% vs 푸시다운 +19.6%).
   '라잉 트라이셉스 익스텐션': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'barbell' },
   '스컬크러셔': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'barbell' },
   '덤벨 오버헤드 트라이셉스 익스텐션': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'dumbbell' },
+  '케이블 크로스 바디 트라이셉스 익스텐션': { primary: 'triceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable', unilateral: true },
   '어시스트 딥스': { primary: 'chest_lower', secondary: ['triceps', 'shoulders_front'], compound: true, mainEligible: true, equipment: 'assist_machine' },  // 상체 전방 기울임 = 가슴 강조 (사용자 기본). 직립 + 좁은 그립이면 삼두 강조.
   '딥스': { primary: 'chest_lower', secondary: ['triceps', 'shoulders_front'], compound: true, mainEligible: true, equipment: 'assist_machine' },
   '클로즈 그립 벤치 프레스': { primary: 'triceps', secondary: ['chest', 'shoulders_front'], compound: true, mainEligible: false, equipment: 'barbell' },
@@ -355,7 +338,8 @@ var EXERCISE_BODY_PART_MAP = {
   '케이블 시티드 로우': { primary: 'upper_back', secondary: ['lats', 'biceps'], compound: true, mainEligible: false, equipment: 'cable_row_machine' },
   'T 바 로우': { primary: 'upper_back', secondary: ['lats', 'biceps'], compound: true, mainEligible: false, equipment: 't_bar_row' },
   '덤벨 인클라인 로우': { primary: 'upper_back', secondary: ['lats', 'biceps'], compound: true, mainEligible: true, equipment: 'dumbbell' },
-  '덤벨 로우': { primary: 'lats', secondary: ['upper_back', 'biceps'], compound: true, mainEligible: true, equipment: 'dumbbell' },
+  // 다른 로우와 같은 부위 무게(등 중부 1·광배 0.5) — v2-exercise-selection 의 「근거 없는 비대칭」 해소.
+  '덤벨 로우': { primary: 'upper_back', secondary: ['lats', 'biceps'], compound: true, mainEligible: true, equipment: 'dumbbell', unilateral: true },
   '바벨 로우': { primary: 'upper_back', secondary: ['lats', 'biceps'], compound: true, mainEligible: true, equipment: 'barbell' },
   '케이블 암 풀 다운': { primary: 'lats', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'cable' },
   '풀오버': { primary: 'lats', secondary: ['chest'], compound: false, mainEligible: false, stretched: true, equipment: 'dumbbell' },
@@ -379,8 +363,10 @@ var EXERCISE_BODY_PART_MAP = {
   '이지 바 프리처 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, equipment: 'preacher_bench' },
   '인클라인 덤벨 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'dumbbell' },
   '덤벨 얼터네이트 컬': { primary: 'biceps', secondary: ['forearms'], compound: false, mainEligible: false, equipment: 'dumbbell' },
-  '컨센트레이션 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, equipment: 'dumbbell' },
+  '컨센트레이션 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, equipment: 'dumbbell', unilateral: true },
   '케이블 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable' },
+  '베이지안 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'cable' },
+  '케이블 프리처 컬': { primary: 'biceps', secondary: [], compound: false, mainEligible: false, equipment: 'cable' },
   
   // 전완 (forearms) — 주간 세트에 세지 않는다(BODY_PART_GROUPS 위 주석). 리스트 컬류는 이두 보조 없이 전완 단독.
   '이지 바 리버스 컬': { primary: 'forearms', secondary: ['biceps'], compound: false, mainEligible: false, equipment: 'barbell' },
@@ -400,26 +386,25 @@ var EXERCISE_BODY_PART_MAP = {
   '레그 익스텐션': { primary: 'quads', secondary: [], compound: false, mainEligible: false, equipment: 'leg_extension' },
   '시시 스쿼트': { primary: 'quads', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'bodyweight' },
   '브이 스쿼트': { primary: 'quads', secondary: ['glutes'], compound: true, mainEligible: false, equipment: 'v_squat' },
+  '스미스 스플릿 스쿼트': { primary: 'quads', secondary: ['glutes', 'hamstrings'], compound: true, mainEligible: true, equipment: 'smith', unilateral: true },
+  '싱글 레그 프레스': { primary: 'quads', secondary: ['glutes', 'hamstrings'], compound: true, mainEligible: false, equipment: 'leg_press', unilateral: true },
   
   // 하체 - 햄스트링/둔근
   '바벨 루마니안 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'barbell' },
   '덤벨 루마니안 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'dumbbell' },
-  '루마니안 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'barbell' },
+  '스미스 머신 루마니안 데드리프트': { primary: 'hamstrings', secondary: ['glutes'], compound: true, mainEligible: true, stretched: true, equipment: 'smith' },
   '데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back', 'upper_back'], compound: true, mainEligible: true, equipment: 'barbell' },
   '스티프 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'barbell' },
   '스티프 레그 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'barbell' },
   '스티프 레그드 데드리프트': { primary: 'hamstrings', secondary: ['glutes', 'lower_back'], compound: true, mainEligible: true, stretched: true, equipment: 'barbell' },
   '노르딕 컬': { primary: 'hamstrings', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'bodyweight' },
-  '머신 라잉 레그 컬': { primary: 'hamstrings', secondary: [], compound: false, mainEligible: false, equipment: 'leg_curl' },
   '라잉 레그 컬': { primary: 'hamstrings', secondary: [], compound: false, mainEligible: false, equipment: 'leg_curl' },
   '시티드 레그 컬': { primary: 'hamstrings', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'leg_curl' },
-  '햄스트링 컬': { primary: 'hamstrings', secondary: [], compound: false, mainEligible: false, equipment: 'leg_curl' },
   '머신 힙 쓰러스트': { primary: 'glutes', secondary: ['hamstrings'], compound: true, mainEligible: false, equipment: 'hip_thrust_machine' },
   '바벨 힙 쓰러스트': { primary: 'glutes', secondary: ['hamstrings'], compound: true, mainEligible: true, equipment: 'barbell' },
-  '힙 쓰러스트': { primary: 'glutes', secondary: ['hamstrings'], compound: true, mainEligible: false, equipment: 'hip_thrust_machine' },
   '머신 힙 어브덕션': { primary: 'glutes_med', secondary: [], compound: false, mainEligible: false, equipment: 'abduction_machine' },
+  '몬스터 워크': { primary: 'glutes_med', secondary: [], compound: false, mainEligible: false, equipment: 'band' },
   '힙 어덕션': { primary: 'adductors', secondary: [], compound: false, mainEligible: false, equipment: 'adduction_machine' },
-  '힙 어브덕션': { primary: 'glutes_med', secondary: [], compound: false, mainEligible: false, equipment: 'abduction_machine' },
   '덤벨 불가리안 스플릿 스쿼트': { primary: 'quads', secondary: ['glutes', 'hamstrings'], compound: true, mainEligible: true, equipment: 'dumbbell', unilateral: true },
   '불가리안 스플릿 스쿼트': { primary: 'quads', secondary: ['glutes', 'hamstrings'], compound: true, mainEligible: true, equipment: 'bodyweight', unilateral: true },
   '덤벨 싱글 레그 데드리프트': { primary: 'hamstrings', secondary: ['glutes'], compound: true, mainEligible: true, stretched: true, equipment: 'dumbbell', unilateral: true },
@@ -434,6 +419,8 @@ var EXERCISE_BODY_PART_MAP = {
   '스탠딩 카프 레이즈': { primary: 'calves', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'smith' },
   '레그 프레스 카프 레이즈': { primary: 'calves', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'leg_press' },
   '덤벨 시티드 카프 레이즈': { primary: 'calves', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'dumbbell' },
+  '핵 스쿼트 카프 레이즈': { primary: 'calves', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'hack_squat' },
+  '브이 스쿼트 카프 레이즈': { primary: 'calves', secondary: [], compound: false, mainEligible: false, stretched: true, equipment: 'v_squat' },
   
   // 코어
   '머신 시티드 크런치': { primary: 'abs', secondary: [], compound: false, mainEligible: false, equipment: 'ab_crunch_machine' },
@@ -689,14 +676,23 @@ var EXERCISE_AXIAL_LOAD = {
   '바벨 스쿼트': 'high',
   '프론트 스쿼트': 'high',
   '데드리프트': 'high',
-  '루마니안 데드리프트': 'high',
   '바벨 루마니안 데드리프트': 'high',
   '스티프 데드리프트': 'high',
-  '스티프 레그 데드리프트': 'high',
-  '스티프 레그드 데드리프트': 'high',
   '스탠딩 카프 레이즈': 'high',
+  '브이 스쿼트': 'high',
+  '리버스 브이 스쿼트': 'high',
+  '핵 스쿼트 카프 레이즈': 'high',
+  '브이 스쿼트 카프 레이즈': 'high',
+  '스미스 스플릿 스쿼트': 'high',
+  '스미스 머신 루마니안 데드리프트': 'high',
   '레그 프레스': 'mid',
-  '머신 힙 쓰러스트': 'mid'
+  '머신 힙 쓰러스트': 'mid',
+  '바벨 힙 쓰러스트': 'mid',
+  '덤벨 불가리안 스플릿 스쿼트': 'mid',
+  '불가리안 스플릿 스쿼트': 'mid',
+  '덤벨 루마니안 데드리프트': 'mid',
+  '바벨 로우': 'mid'
+  // 별칭(옛 이름)은 적지 않는다 — getExerciseAxialLoad 가 정본 이름으로 찾는다.
 };
 
 // 클래스 명시 지정 (휴리스틱보다 우선). 페이스 풀은 사용자 어깨 재활 목적 → rehab.
@@ -709,8 +705,11 @@ var EXERCISE_CLASS_OVERRIDES = {
   // 지정하지 않으면 '고중량 복합'(6~10회)으로 잡혀, SESSIONS PUSH/UPPER 템플릿이 적어 둔
   // 10-12와 화면에 뜨는 목표 반복이 어긋난다(20kg 덤벨 인클라인 프레스는 대형 리프트가 아니다).
   // 바벨/스미스 인클라인·평벤치는 진짜 고중량 복합이라 그대로 둔다.
-  '덤벨 인클라인 벤치 프레스': 'compound_moderate'
+  '덤벨 인클라인 벤치 프레스': 'compound_moderate',
+  // 맨몸이지만 부하가 커서 반복이 낮다 — 고립(10~15회)이 아니라 6~10회 범위.
+  '노르딕 컬': 'compound_heavy'
 };
+// 별칭(옛 이름)은 적지 않는다 — getExerciseClass 가 정본 이름으로 찾는다.
 
 // 재활 키워드 (미등록 종목 이름에서 감지)
 var REHAB_NAME_KEYWORDS = ['밴드', '외회전', '내회전', '클램쉘', 'TKE', '터미널 니'];
@@ -903,7 +902,7 @@ var MOBILITY_DRILLS = {
     prep: '매트에 네발로 엎드려요. 손은 어깨 아래, 무릎은 엉덩이 아래에 둬요.',
     cue: '등을 천천히 둥글게 올렸다가 평평하게 내려요. 끝까지 밀지 말고 편한 범위에서만 오가요.',
     std: '한 번에 4초쯤 천천히 오가요. 아프면 멈춰요.',
-    why: '척추를 부하 없이 움직여 뻣뻣함을 줄인다. 스트레칭이 아니라 관절 윤활이다 — McGill은 빅3 전에 5~6회를 권한다.',
+    why: '척추를 부하 없이 움직여 뻣뻣함을 줄인다. 스트레칭이 아니라 관절 윤활이다. McGill은 빅3 전에 5~6회를 권한다.',
     discSafe: true
   },
   bird_dog: {
@@ -1011,7 +1010,7 @@ var MOBILITY_DRILLS = {
     kr: '글루트 브리지', phase: 'warmup',
     mode: 'reps', reps: 12, secPerRep: 4, gear: 'mat',
     prep: '매트에 누워 무릎을 세우고 팔은 몸 옆에 둬요. 발은 엉덩이에서 한 뼘 앞, 골반 너비로 둬요.',
-    cue: '발뒤꿈치로 밀어 엉덩이를 들어요. 어깨·엉덩이·무릎이 일직선이 되면 멈추고 더 젖히지 않아요.',
+    cue: '발뒤꿈치로 밀어 엉덩이를 들어요. 어깨, 엉덩이, 무릎이 일직선이 되면 멈추고 더 젖히지 않아요.',
     std: '맨 위에서 2초 멈췄다 천천히 내려요. 허리가 아프면 멈춰요.',
     why: '요추 중립을 유지한 채 고관절 신전을 예행연습한다.',
     discSafe: true

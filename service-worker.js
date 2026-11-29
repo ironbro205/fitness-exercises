@@ -1,18 +1,35 @@
 // 헬스앱 Service Worker - 오프라인 캐싱
-const CACHE_VERSION = 'health-app-v73';
+const CACHE_VERSION = 'health-app-v74';
 const CACHE_NAME = `health-app-${CACHE_VERSION}`;
 
 // 캐싱할 핵심 자원
 const CORE_ASSETS = [
   '/',
   '/index.html',
-  '/css/styles.css',
+  '/css/tokens.css',
+  '/css/base.css',
+  '/css/home.css',
+  '/css/workout.css',
+  '/css/session.css',
+  '/css/stats.css',
+  '/css/more.css',
+  '/css/cardio.css',
+  '/css/mobility.css',
+  '/js/icons.js',
   '/js/data.js',
   '/js/core.js',
   '/js/domain.js',
   '/js/bodymap.js',
   '/js/ai.js',
-  '/js/screens.js',
+  '/js/ui-base.js',
+  '/js/screen-home.js',
+  '/js/screen-workout.js',
+  '/js/screen-session.js',
+  '/js/screen-stats.js',
+  '/js/screen-more.js',
+  '/js/screen-cardio.js',
+  '/js/screen-mobility.js',
+  '/js/boot.js',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',

@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 A · 불씨</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+  :root {
+    --bg: #111215;
+    --surface: #1A1C20;
+    --surface-2: #23262B;
+    --line: rgba(255,255,255,.07);
+    --text: #F3F3F1;
+    --text-muted: #A0A3A9;
+    --text-faint: #6E7178;
+    --accent: #FF5A1F;
+    --on-accent: #111215;
+
+    --r-card: 20px;
+    --r-pill: 999px;
+    --r-inner: 12px;
+
+    --font-ko: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+    --font-num: "Outfit", "Pretendard Variable", Pretendard, sans-serif;
+    --ease: cubic-bezier(.2,.7,.2,1);
+    --t-press: 120ms;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #e9e9e9;
+    font-family: var(--font-ko);
+    color: #1c1c1c;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  /* ---------- page frame (outside the design) ---------- */
+  .page { padding: 40px; width: max-content; }
+  .draft-title { font-size: 22px; font-weight: 700; margin-bottom: 28px; color: #1c1c1c; }
+  .row { display: flex; gap: 40px; align-items: flex-start; }
+  .slot { display: flex; flex-direction: column; gap: 14px; }
+  .slot-name { font-size: 15px; font-weight: 600; color: #3a3a3a; padding-left: 4px; }
+
+  /* ---------- phone screen ---------- */
+  .phone {
+    position: relative;
+    width: 390px; height: 844px;
+    overflow: hidden;
+    border-radius: 44px;
+    background: var(--bg);
+    color: var(--text);
+    padding-top: 48px; /* status bar area: calc(48px + env(safe-area-inset-top)) in the app */
+    display: flex; flex-direction: column;
+    word-break: keep-all;
+  }
+  .screen-body { flex: 1; padding: 0 20px; display: flex; flex-direction: column; min-height: 0; }
+
+  .num {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .muted { color: var(--text-muted); }
+
+  .card { background: var(--surface); border-radius: var(--r-card); }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; min-width: 44px;
+    border-radius: var(--r-pill);
+    font-weight: 600;
+    transition: transform var(--t-press) var(--ease), background-color var(--t-press) var(--ease);
+  }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--accent); color: var(--on-accent); font-size: 18px; font-weight: 700; height: 56px; padding: 0 24px; }
+  .btn-primary:active { background: #E84E15; }
+  .btn-quiet { background: var(--surface-2); color: var(--text); }
+  .btn-quiet:active { background: #2C3036; }
+  .btn-icon { width: 44px; height: 44px; border-radius: var(--r-pill); background: var(--surface); font-size: 22px; color: var(--text); }
+  .btn-icon:active { background: var(--surface-2); }
+  .ph { line-height: 1; }
+
+  /* tab bar */
+  .tabbar {
+    height: 76px; flex: none;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 6px 12px 14px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-height: 44px; color: var(--text-muted); font-size: 11px; font-weight: 600;
+    border-radius: var(--r-inner);
+  }
+  .tab .ph { font-size: 22px; width: 52px; height: 30px; display: grid; place-items: center; border-radius: var(--r-pill); }
+  .tab[aria-current="page"] { color: var(--text); }
+  .tab[aria-current="page"] .ph { background: var(--surface-2); }
+
+  /* ring */
+  .ring { display: block; }
+  .ring circle { fill: none; }
+
+  /* ======================= ① 홈 ======================= */
+  .home-date { font-size: 24px; font-weight: 700; padding: 14px 0 16px; letter-spacing: -0.01em; }
+  .week { padding: 20px; }
+  .week-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .week-count { font-size: 64px; font-weight: 600; line-height: .95; }
+  .week-count .slash { color: var(--text-muted); font-weight: 500; padding: 0 2px; }
+  .week-label { font-size: 15px; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
+  .week-left-line { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+  .week-left-line b { color: var(--text); font-weight: 600; margin-left: 6px; }
+  .next-meta { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 0 12px; }
+  .next-meta .name { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+  .next-meta .meta { font-size: 14px; color: var(--text-muted); }
+  .week .btn-primary { width: 100%; }
+
+  .memo {
+    margin-top: 12px; display: flex; gap: 12px; align-items: flex-start;
+    padding: 12px 8px 12px 16px; border-radius: var(--r-card); background: var(--surface);
+    width: 100%; text-align: left;
+  }
+  .memo .ph-note { font-size: 18px; color: var(--text-muted); margin-top: 1px; }
+  .memo p { flex: 1; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+  .memo .fold { width: 44px; height: 44px; margin: -12px 0 -12px; display: grid; place-items: center; color: var(--text-muted); font-size: 18px; flex: none; }
+
+  .parts { margin-top: 12px; padding: 16px 20px 12px; }
+  .parts h2, .sec-h { font-size: 15px; font-weight: 600; }
+  .parts-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 6px; }
+  .part { height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+  .part-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+  .part-top .num { font-size: 14px; font-weight: 600; }
+  .part-top .num span { color: var(--text-muted); font-weight: 500; }
+  .bar { height: 4px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-muted); }
+  .see-all { justify-content: flex-start; gap: 4px; font-size: 13px; color: var(--text); font-weight: 600; padding: 0; height: 44px; border-radius: var(--r-inner); }
+
+  .best { margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+  .best .ico { width: 44px; height: 44px; border-radius: var(--r-inner); background: var(--surface-2); display: grid; place-items: center; font-size: 20px; color: var(--text-muted); flex: none; }
+  .best .t1 { font-size: 16px; font-weight: 600; }
+  .best .t2 { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ======================= ② 운동 탭 ======================= */
+  .head-row { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 16px; }
+  .head-row h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+  .head-row .side { font-size: 14px; color: var(--text-muted); }
+  .sess { padding: 18px 20px 20px; }
+  .sess + .sess { margin-top: 12px; }
+  .sess-top { display: flex; align-items: center; gap: 10px; }
+  .sess-top h2 { font-size: 22px; font-weight: 700; }
+  .tag { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--r-pill); border: 1px solid rgba(255,255,255,.22); color: var(--text); }
+  .stats { display: flex; gap: 22px; margin-top: 12px; }
+  .stat { display: flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--text-muted); }
+  .stat .num { font-size: 24px; font-weight: 600; color: var(--text); }
+  .focus { font-size: 13px; color: var(--text-muted); margin-top: 8px; }
+  .focus b { color: var(--text); font-weight: 500; margin-left: 6px; }
+  .sess .btn-primary { width: 100%; margin-top: 16px; height: 52px; font-size: 17px; }
+  .sess-compact { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sess-compact .btn-quiet { width: 52px; height: 52px; font-size: 20px; flex: none; }
+
+  .group-h { font-size: 14px; font-weight: 600; color: var(--text-muted); margin: 22px 0 8px; }
+  .list { background: var(--surface); border-radius: var(--r-card); }
+  .li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 12px 0 16px; width: 100%; text-align: left; }
+  .li + .li { border-top: 1px solid var(--line); }
+  .li .ph-check { font-size: 18px; color: var(--text-muted); }
+  .li .name { font-size: 16px; font-weight: 600; }
+  .li .sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+  .li .grow { flex: 1; }
+  .li .when { font-size: 13px; color: var(--text-muted); }
+  .li.done .name { color: var(--text-muted); font-weight: 500; }
+  .li .chev { font-size: 18px; color: var(--text-muted); width: 44px; height: 44px; display: grid; place-items: center; }
+  .li .ico { width: 40px; height: 40px; border-radius: var(--r-inner); background: var(--surface-2); display: grid; place-items: center; font-size: 20px; color: var(--text-muted); flex: none; }
+  .list.tall .li { min-height: 64px; }
+
+  /* ======================= ③ 운동 중 / ④ 휴식 공통 머리 ======================= */
+  .wk-head { display: flex; align-items: center; gap: 12px; padding: 6px 20px 0; height: 56px; flex: none; }
+  .wk-head .title { flex: 1; }
+  .wk-head .title b { font-size: 16px; font-weight: 700; display: block; }
+  .wk-head .title span { font-size: 12px; color: var(--text-muted); }
+  .wk-head .clock { font-size: 17px; font-weight: 600; color: var(--text-muted); }
+
+  .ex-name { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-top: 14px; }
+  .ex-memo { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--text-muted); margin-top: 6px; }
+  .ex-memo .ph { font-size: 16px; }
+  .aux { display: flex; gap: 8px; margin-top: 12px; }
+  .aux .btn { height: 44px; padding: 0 16px; font-size: 13px; font-weight: 600; background: var(--surface); color: var(--text); }
+  .aux .btn .ph { font-size: 16px; color: var(--text-muted); }
+
+  .sets { margin-top: 14px; }
+  .sets-h, .set { display: grid; grid-template-columns: 58px 1fr 76px 44px; align-items: center; padding: 0 8px 0 12px; }
+  .sets-h { font-size: 11px; color: var(--text-muted); height: 22px; font-weight: 600; }
+  .sets-h span:nth-child(3) { text-align: left; }
+  .set { height: 44px; border-radius: var(--r-inner); font-size: 15px; }
+  .set .lbl { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+  .set .wt { font-weight: 600; }
+  .set .wt small { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+  .set .prev { font-size: 14px; color: var(--text-muted); }
+  .set .st { display: grid; place-items: center; font-size: 17px; color: var(--text-muted); }
+  .set.done .wt { color: var(--text-muted); }
+  .set.now { background: var(--surface-2); }
+  .set.now .lbl, .set.now .wt { color: var(--text); }
+  .set.now .st { font-size: 12px; font-weight: 700; color: var(--text); }
+
+  .now-panel {
+    margin: auto -20px 0; background: var(--surface); border-radius: var(--r-card) var(--r-card) 0 0;
+    padding: 18px 20px 28px; flex: none;
+  }
+  .np-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .np-top .s { font-size: 16px; font-weight: 700; }
+  .np-top .p { font-size: 14px; color: var(--text-muted); }
+  .np-top .p .num { color: var(--text); font-weight: 600; }
+  .weight { display: flex; align-items: flex-end; gap: 10px; margin-top: 2px; }
+  .weight .big { font-size: 128px; font-weight: 600; line-height: .86; letter-spacing: -0.035em; }
+  .weight .unit { padding-bottom: 6px; }
+  .weight .unit b { font-family: var(--font-num); font-size: 28px; font-weight: 600; display: block; line-height: 1; }
+  .weight .unit span { font-size: 13px; color: var(--text-muted); display: block; margin-top: 6px; }
+  .reps { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+  .reps .goal { font-size: 14px; color: var(--text-muted); }
+  .reps .goal .num { display: block; font-size: 22px; font-weight: 600; color: var(--text); margin-top: 2px; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper .btn { width: 52px; height: 52px; font-size: 22px; }
+  .stepper .val { width: 64px; text-align: center; font-size: 40px; font-weight: 600; }
+  .now-panel .btn-primary { width: 100%; height: 60px; margin-top: 16px; font-size: 19px; }
+
+  /* ======================= ④ 휴식 ======================= */
+  .rest-ex { margin-top: 12px; }
+  .rest-ex b { font-size: 16px; font-weight: 600; display: block; }
+  .rest-ex .ex-memo { font-size: 13px; margin-top: 4px; }
+  .rest-ring { position: relative; width: 300px; height: 300px; margin: 30px auto 0; }
+  .rest-ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .rest-ring .lab { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+  .rest-ring .left { font-size: 96px; font-weight: 600; color: var(--accent); line-height: 1; margin: 6px 0 8px; }
+  .rest-ring .total { font-size: 14px; color: var(--text-muted); }
+  .rest-ring .total .num { font-size: 16px; color: var(--text); font-weight: 600; }
+  .next { margin-top: 30px; padding: 18px 20px; }
+  .next .k { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+  .next .v { font-size: 32px; font-weight: 600; margin-top: 4px; }
+  .next .v small { font-family: var(--font-ko); font-size: 16px; font-weight: 600; color: var(--text-muted); margin-left: 2px; letter-spacing: 0; }
+  .next .p { font-size: 14px; color: var(--text-muted); margin-top: 6px; }
+  .next .p .num { color: var(--text); font-weight: 600; }
+  .just { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); margin-top: 14px; padding-left: 4px; }
+  .just .ph { font-size: 16px; }
+  .rest-ctrl { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px; margin: auto 0 28px; }
+  .rest-ctrl .btn { height: 56px; font-size: 16px; }
+  .rest-ctrl .btn-skip { background: transparent; border: 1px solid rgba(255,255,255,.22); color: var(--text); }
+  .rest-ctrl .btn-skip:active { background: var(--surface); }
+
+  /* ======================= ⑤ 기록 ======================= */
+  .chips { display: flex; gap: 8px; margin: 12px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .chip { flex: none; height: 44px; padding: 0 16px; border-radius: var(--r-pill); background: var(--surface); color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--text); color: var(--on-accent); }
+  .orm { margin-top: 22px; }
+  .orm .k { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+  .orm .v { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+  .orm .v .big { font-size: 80px; font-weight: 600; line-height: .95; }
+  .orm .v .u { font-family: var(--font-num); font-size: 24px; font-weight: 600; }
+  .orm .v .ago { margin-left: 12px; font-size: 14px; color: var(--text-muted); }
+  .orm .v .ago .num { color: var(--text); font-weight: 600; font-size: 15px; }
+  .chart { margin: 14px -4px 0; }
+  .chart svg { display: block; }
+  .axis { display: grid; grid-template-columns: repeat(8, 1fr); margin: 4px -4px 0; text-align: center; }
+  .axis div { display: flex; flex-direction: column; gap: 2px; }
+  .axis .d { font-size: 11px; color: var(--text-muted); }
+  .axis .s { font-size: 11px; color: var(--text); font-weight: 500; }
+  .best-set { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .best-set .a { font-size: 15px; font-weight: 600; }
+  .best-set .a .k { color: var(--text-muted); font-weight: 500; margin-right: 6px; font-size: 14px; }
+  .best-set .b { font-size: 13px; color: var(--text-muted); }
+  .cal { padding: 14px 16px 10px; margin-top: 4px; }
+  .cal-h { display: flex; justify-content: space-between; align-items: baseline; }
+  .cal-h .m { font-size: 15px; font-weight: 600; }
+  .cal-h .c { font-size: 13px; color: var(--text-muted); }
+  .cal-h .c .num { color: var(--text); font-weight: 600; font-size: 14px; }
+  .cal-g { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; margin-top: 8px; text-align: center; }
+  .cal-g .w { font-size: 11px; color: var(--text-muted); height: 18px; }
+  .cal-g .d { height: 30px; display: grid; place-items: center; position: relative; font-size: 13px; color: var(--text-muted); }
+  .cal-g .d.on span { width: 30px; height: 30px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-weight: 700; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+  .cal-g .d sup { position: absolute; top: -2px; right: 4px; font-size: 11px; font-weight: 700; color: var(--text); font-family: var(--font-num); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+    .btn:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 class="draft-title">시안 A · 불씨</h1>
+  <div class="row">
+
+    <!-- ① 홈 -->
+    <div class="slot">
+      <section class="phone" id="s1" aria-label="홈">
+        <div class="screen-body">
+          <h1 class="home-date">12월 2일 수요일</h1>
+
+          <div class="card week">
+            <div class="week-top">
+              <div>
+                <div class="week-count num">2<span class="slash"> / </span>4</div>
+                <div class="week-label">이번 주 세션</div>
+                <div class="week-left-line">남은 세션<b>하체 B</b></div>
+              </div>
+              <svg class="ring" width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="이번 주 4번 중 2번 끝">
+                <g transform="rotate(-90 52 52)">
+                  <circle cx="52" cy="52" r="44" stroke="var(--surface-2)" stroke-width="10" stroke-dasharray="61.12 8" stroke-dashoffset="-4"/>
+                  <circle cx="52" cy="52" r="44" stroke="var(--accent)" stroke-width="10" stroke-dasharray="61.12 8 61.12 146.24" stroke-dashoffset="-4"/>
+                </g>
+              </svg>
+            </div>
+            <div class="next-meta">
+              <span class="name">다음 세션</span>
+              <span class="meta">10종목 · 약 70분</span>
+            </div>
+            <button class="btn btn-primary">상체 B 시작<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
+          </div>
+
+          <button class="memo" aria-expanded="true">
+            <i class="ph ph-note" aria-hidden="true"></i>
+            <p>하체를 주 2회로 돌렸어요. 하체 B는 레그&nbsp;프레스부터.</p>
+            <span class="fold" aria-hidden="true"><i class="ph ph-caret-up"></i></span>
+          </button>
+
+          <div class="card parts">
+            <h2>이번 주 부위별 세트</h2>
+            <div class="parts-grid">
+              <div class="part"><div class="part-top"><span>가슴</span><span class="num">7<span>/11</span></span></div><div class="bar"><i style="width:63.6%"></i></div></div>
+              <div class="part"><div class="part-top"><span>등 중부</span><span class="num">7<span>/13</span></span></div><div class="bar"><i style="width:53.8%"></i></div></div>
+              <div class="part"><div class="part-top"><span>광배</span><span class="num">6<span>/10</span></span></div><div class="bar"><i style="width:60%"></i></div></div>
+              <div class="part"><div class="part-top"><span>어깨 측면</span><span class="num">6<span>/12</span></span></div><div class="bar"><i style="width:50%"></i></div></div>
+              <div class="part"><div class="part-top"><span>대퇴사두</span><span class="num">6<span>/10</span></span></div><div class="bar"><i style="width:60%"></i></div></div>
+              <div class="part"><div class="part-top"><span>햄스트링</span><span class="num">5<span>/10</span></span></div><div class="bar"><i style="width:50%"></i></div></div>
+              <div class="part"><div class="part-top"><span>삼두</span><span class="num">6<span>/12</span></span></div><div class="bar"><i style="width:50%"></i></div></div>
+              <button class="btn see-all">모두 보기<i class="ph ph-caret-right" aria-hidden="true"></i></button>
+            </div>
+          </div>
+
+          <div class="card best">
+            <div class="ico"><i class="ph ph-trophy" aria-hidden="true"></i></div>
+            <div>
+              <div class="t1">핵 스쿼트 <span class="num">75kg × 8</span>회</div>
+              <div class="t2">화요일 최고 기록</div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="아래 탭">
+          <button class="tab" aria-current="page"><i class="ph ph-house" aria-hidden="true"></i>홈</button>
+          <button class="tab"><i class="ph ph-barbell" aria-hidden="true"></i>운동</button>
+          <button class="tab"><i class="ph ph-chart-line-up" aria-hidden="true"></i>기록</button>
+          <button class="tab"><i class="ph ph-dots-three" aria-hidden="true"></i>더보기</button>
+        </nav>
+      </section>
+      <div class="slot-name">① 홈</div>
+    </div>
+
+    <!-- ② 운동 탭 -->
+    <div class="slot">
+      <section class="phone" id="s2" aria-label="운동">
+        <div class="screen-body">
+          <div class="head-row">
+            <h1>이번 주</h1>
+            <span class="side">4일 계획</span>
+          </div>
+
+          <div class="card sess">
+            <div class="sess-top"><h2>상체 B</h2><span class="tag">다음 추천</span></div>
+            <div class="stats">
+              <span class="stat"><span class="num">10</span>종목</span>
+              <span class="stat">본 세트<span class="num">30</span></span>
+              <span class="stat">약<span class="num">70</span>분</span>
+            </div>
+            <div class="focus">주요 부위<b>가슴, 등, 어깨</b></div>
+            <button class="btn btn-primary">상체 B 시작<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
+          </div>
+
+          <div class="card sess sess-compact">
+            <div>
+              <div class="sess-top"><h2>하체 B</h2></div>
+              <div class="stats">
+                <span class="stat"><span class="num">8</span>종목</span>
+                <span class="stat">본 세트<span class="num">24</span></span>
+                <span class="stat">약<span class="num">60</span>분</span>
+              </div>
+              <div class="focus">주요 부위<b>사두, 햄스트링, 둔근</b></div>
+            </div>
+            <button class="btn btn-quiet" aria-label="하체 B 시작"><i class="ph ph-play" aria-hidden="true"></i></button>
+          </div>
+
+          <div class="group-h">끝난 세션</div>
+          <div class="list">
+            <div class="li done"><i class="ph ph-check" aria-hidden="true"></i><span class="name grow">상체 A</span><span class="when">월요일 끝</span></div>
+            <div class="li done"><i class="ph ph-check" aria-hidden="true"></i><span class="name grow">하체 A</span><span class="when">화요일 끝</span></div>
+          </div>
+
+          <div class="list tall" style="margin-top:12px">
+            <button class="li"><span class="ico"><i class="ph ph-list-checks" aria-hidden="true"></i></span><span class="grow"><span class="name" style="display:block">기본 루틴</span><span class="sub">부위를 골라 시작</span></span><span class="chev"><i class="ph ph-caret-right" aria-hidden="true"></i></span></button>
+            <button class="li"><span class="ico"><i class="ph ph-person-simple-run" aria-hidden="true"></i></span><span class="grow"><span class="name" style="display:block">유산소</span><span class="sub">트레드밀 인터벌·경사 걷기</span></span><span class="chev"><i class="ph ph-caret-right" aria-hidden="true"></i></span></button>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="아래 탭">
+          <button class="tab"><i class="ph ph-house" aria-hidden="true"></i>홈</button>
+          <button class="tab" aria-current="page"><i class="ph ph-barbell" aria-hidden="true"></i>운동</button>
+          <button class="tab"><i class="ph ph-chart-line-up" aria-hidden="true"></i>기록</button>
+          <button class="tab"><i class="ph ph-dots-three" aria-hidden="true"></i>더보기</button>
+        </nav>
+      </section>
+      <div class="slot-name">② 운동 탭</div>
+    </div>
+
+    <!-- ③ 운동 중 -->
+    <div class="slot">
+      <section class="phone" id="s3" aria-label="운동 중">
+        <header class="wk-head">
+          <button class="btn btn-icon" aria-label="닫기"><i class="ph ph-x" aria-hidden="true"></i></button>
+          <div class="title"><b>상체 A</b><span class="num">1 / 9</span><span> 종목</span></div>
+          <span class="clock num">18:42</span>
+          <button class="btn btn-icon" aria-label="설정"><i class="ph ph-gear-six" aria-hidden="true"></i></button>
+        </header>
+        <div class="screen-body">
+          <h2 class="ex-name">해머 인클라인 체스트 프레스</h2>
+          <p class="ex-memo"><i class="ph ph-note" aria-hidden="true"></i>약한 쪽 팔 기준으로 멈추기. 2~3회 남기기.</p>
+          <div class="aux">
+            <button class="btn"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i>지난 기록</button>
+            <button class="btn"><i class="ph ph-target" aria-hidden="true"></i>자극 부위</button>
+          </div>
+
+          <div class="sets">
+            <div class="sets-h"><span>세트</span><span>무게 × 횟수</span><span>지난번</span><span></span></div>
+            <div class="set done"><span class="lbl">워밍업</span><span class="wt num">40<small>kg</small> × 10</span><span class="prev num"></span><span class="st"><i class="ph ph-check" aria-label="완료"></i></span></div>
+            <div class="set done"><span class="lbl">1세트</span><span class="wt num">60<small>kg</small> × 11</span><span class="prev num">50 × 7</span><span class="st"><i class="ph ph-check" aria-label="완료"></i></span></div>
+            <div class="set now"><span class="lbl">2세트</span><span class="wt num">60<small>kg</small> × 10~12</span><span class="prev num">50 × 6</span><span class="st">지금</span></div>
+            <div class="set"><span class="lbl">3세트</span><span class="wt num">60<small>kg</small> × 10~12</span><span class="prev num">45 × 7</span><span class="st"></span></div>
+            <div class="set"><span class="lbl">4세트</span><span class="wt num">60<small>kg</small> × 10~12</span><span class="prev num">40 × 7</span><span class="st"></span></div>
+          </div>
+
+          <div class="now-panel">
+            <div class="np-top"><span class="s">2세트</span><span class="p">지난번 <span class="num">50 × 6</span></span></div>
+            <div class="weight">
+              <span class="big num">60</span>
+              <span class="unit"><b>kg</b><span>양쪽 합</span></span>
+            </div>
+            <div class="reps">
+              <div class="goal">목표<span class="num">10~12회</span></div>
+              <div class="stepper">
+                <button class="btn btn-quiet" aria-label="횟수 하나 줄이기"><i class="ph ph-minus" aria-hidden="true"></i></button>
+                <span class="val num" aria-live="polite">11</span>
+                <button class="btn btn-quiet" aria-label="횟수 하나 늘리기"><i class="ph ph-plus" aria-hidden="true"></i></button>
+              </div>
+            </div>
+            <button class="btn btn-primary">11회 완료</button>
+          </div>
+        </div>
+      </section>
+      <div class="slot-name">③ 운동 중</div>
+    </div>
+
+    <!-- ④ 휴식 -->
+    <div class="slot">
+      <section class="phone" id="s4" aria-label="휴식">
+        <header class="wk-head">
+          <button class="btn btn-icon" aria-label="닫기"><i class="ph ph-x" aria-hidden="true"></i></button>
+          <div class="title"><b>상체 A</b><span class="num">1 / 9</span><span> 종목</span></div>
+          <span class="clock num">18:42</span>
+          <button class="btn btn-icon" aria-label="설정"><i class="ph ph-gear-six" aria-hidden="true"></i></button>
+        </header>
+        <div class="screen-body">
+          <div class="rest-ex">
+            <b>해머 인클라인 체스트 프레스</b>
+            <p class="ex-memo"><i class="ph ph-note" aria-hidden="true"></i>약한 쪽 팔 기준으로 멈추기. 2~3회 남기기.</p>
+          </div>
+
+          <div class="rest-ring">
+            <!-- r=124, C=779.11; remaining 107/150 = 0.7133 -> 555.77 -->
+            <svg class="ring" width="300" height="300" viewBox="0 0 268 268" role="img" aria-label="휴식 2분 30초 중 1분 47초 남음">
+              <g transform="rotate(-90 134 134)">
+                <circle cx="134" cy="134" r="124" stroke="var(--surface-2)" stroke-width="12"/>
+                <circle cx="134" cy="134" r="124" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="555.77 779.11"/>
+              </g>
+            </svg>
+            <div class="center">
+              <span class="lab">휴식</span>
+              <span class="left num">1:47</span>
+              <span class="total">전체 <span class="num">2:30</span></span>
+            </div>
+          </div>
+
+          <div class="card next">
+            <div class="k">다음 2세트</div>
+            <div class="v num">60kg × 10~12<small>회</small></div>
+            <div class="p">지난번 <span class="num">50 × 6</span></div>
+          </div>
+          <div class="just"><i class="ph ph-check" aria-hidden="true"></i><span>1세트 <span class="num">60kg × 11</span>회 완료</span></div>
+
+          <div class="rest-ctrl">
+            <button class="btn btn-quiet">−10초</button>
+            <button class="btn btn-quiet">+30초</button>
+            <button class="btn btn-skip">건너뛰기</button>
+          </div>
+        </div>
+      </section>
+      <div class="slot-name">④ 휴식</div>
+    </div>
+
+    <!-- ⑤ 기록 -->
+    <div class="slot">
+      <section class="phone" id="s5" aria-label="기록">
+        <div class="screen-body">
+          <div class="chips" role="group" aria-label="종목 고르기">
+            <button class="btn chip" aria-pressed="true">핵 스쿼트</button>
+            <button class="btn chip" aria-pressed="false">해머 인클라인 체스트 프레스</button>
+            <button class="btn chip" aria-pressed="false">바벨 루마니안 데드리프트</button>
+            <button class="btn chip" aria-pressed="false">머신 시티드 숄더 프레스</button>
+          </div>
+
+          <div class="orm">
+            <div class="k">추정 1RM</div>
+            <div class="v">
+              <span class="big num">93</span><span class="u">kg</span>
+              <span class="ago">8주 전 <span class="num">87kg</span></span>
+            </div>
+          </div>
+
+          <div class="chart">
+            <svg width="358" height="150" viewBox="0 0 358 150" role="img" aria-label="8주 추정 1RM 87kg에서 93kg">
+              <defs>
+                <linearGradient id="fadeA" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#FF5A1F" stop-opacity=".15"/>
+                  <stop offset="1" stop-color="#FF5A1F" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <!-- x = 22.4 + i*44.75 ; y = 12 + (95 - v) * 11 -->
+              <g stroke="rgba(255,255,255,.07)" stroke-width="1">
+                <line x1="0" x2="358" y1="12" y2="12"/>
+                <line x1="0" x2="358" y1="67" y2="67"/>
+                <line x1="0" x2="358" y1="122" y2="122"/>
+              </g>
+              <g font-family="Outfit, sans-serif" font-size="11" fill="#A0A3A9">
+                <text x="2" y="9">95</text>
+                <text x="2" y="64">90</text>
+                <text x="2" y="119">85</text>
+              </g>
+              <path d="M22.4 100 L67.2 78 L111.9 34 L156.7 67 L201.4 78 L246.2 56 L290.9 56 L335.7 34 L335.7 150 L22.4 150 Z" fill="url(#fadeA)"/>
+              <path d="M22.4 100 L67.2 78 L111.9 34 L156.7 67 L201.4 78 L246.2 56 L290.9 56 L335.7 34" fill="none" stroke="#FF5A1F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+              <g fill="#111215" stroke="#FF5A1F" stroke-width="2">
+                <circle cx="22.4" cy="100" r="4"/>
+                <circle cx="67.2" cy="78" r="4"/>
+                <circle cx="111.9" cy="34" r="4"/>
+                <circle cx="156.7" cy="67" r="4"/>
+                <circle cx="201.4" cy="78" r="4"/>
+                <circle cx="246.2" cy="56" r="4"/>
+                <circle cx="290.9" cy="56" r="4"/>
+              </g>
+              <circle cx="335.7" cy="34" r="6" fill="#FF5A1F"/>
+              <g font-family="Outfit, sans-serif" font-size="11" fill="#F3F3F1" font-weight="600" text-anchor="middle">
+                <text x="22.4" y="92">87</text>
+                <text x="67.2" y="70">89</text>
+                <text x="111.9" y="26">93</text>
+                <text x="156.7" y="59">90</text>
+                <text x="201.4" y="70">89</text>
+                <text x="246.2" y="48">91</text>
+                <text x="290.9" y="48">91</text>
+                <text x="335.7" y="24">93</text>
+              </g>
+            </svg>
+          </div>
+          <div class="axis num">
+            <div><span class="d">10/06</span><span class="s">65×10</span></div>
+            <div><span class="d">10/14</span><span class="s">70×8</span></div>
+            <div><span class="d">10/23</span><span class="s">70×10</span></div>
+            <div><span class="d">10/30</span><span class="s">75×6</span></div>
+            <div><span class="d">11/05</span><span class="s">70×8</span></div>
+            <div><span class="d">11/11</span><span class="s">70×9</span></div>
+            <div><span class="d">11/17</span><span class="s">70×9</span></div>
+            <div><span class="d">11/24</span><span class="s">70×10</span></div>
+          </div>
+
+          <div class="best-set">
+            <span class="a"><span class="k">최고</span><span class="num">75kg × 6</span>회</span>
+            <span class="b">10월 30일</span>
+          </div>
+
+          <div class="card cal">
+            <div class="cal-h"><span class="m">11월</span><span class="c">운동한 날 <span class="num">12</span>일</span></div>
+            <div class="cal-g num" id="calA"></div>
+          </div>
+        </div>
+        <nav class="tabbar" aria-label="아래 탭">
+          <button class="tab"><i class="ph ph-house" aria-hidden="true"></i>홈</button>
+          <button class="tab"><i class="ph ph-barbell" aria-hidden="true"></i>운동</button>
+          <button class="tab" aria-current="page"><i class="ph ph-chart-line-up" aria-hidden="true"></i>기록</button>
+          <button class="tab"><i class="ph ph-dots-three" aria-hidden="true"></i>더보기</button>
+        </nav>
+      </section>
+      <div class="slot-name">⑤ 기록</div>
+    </div>
+
+  </div>
+</div>
+<script>
+  // November 2026 starts on Sunday; Sunday-first grid -> 5 rows.
+  (function () {
+    var g = document.getElementById('calA');
+    var on = { 2:1, 3:1, 5:1, 10:2, 11:1, 16:1, 17:1, 20:1, 23:1, 24:1, 26:1, 27:1 };
+    var html = ['일','월','화','수','목','금','토'].map(function (w) { return '<span class="w">' + w + '</span>'; }).join('');
+    for (var d = 1; d <= 30; d++) {
+      if (on[d]) {
+        html += '<span class="d on" aria-label="' + d + '일 운동' + (on[d] > 1 ? ' 2회' : '') + '"><span>' + d + '</span>' + (on[d] > 1 ? '<sup>2</sup>' : '') + '</span>';
+      } else {
+        html += '<span class="d">' + d + '</span>';
+      }
+    }
+    g.innerHTML = html;
+  })();
+</script>
+</body>
+</html>

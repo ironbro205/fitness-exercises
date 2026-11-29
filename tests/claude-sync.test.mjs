@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { loadApp } from './_harness.mjs';
+import { loadApp, readAppCss, readScreensSource, SCREEN_FILES } from './_harness.mjs';
 import { validateSnapshot } from '../api/snapshot.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -370,7 +370,7 @@ test('주간 세션 가져오기 — 카드 → 2단계(받은 세트 그대로)
   importRoutine(app);
   const step1 = app.renderWorkout();
   assert.ok(step1.includes('openWeekSession(state.weekPlan.sessions[0].label)'), '세션 카드');
-  assert.ok(step1.includes('3종목 · 6세트'), '카드 한 줄: 종목 수 · 워밍업 뺀 세트 수');
+  assert.ok(step1.includes('<span class="num">3</span>종목') && step1.includes('본 세트<span class="num">6</span>'), '카드 숫자 줄: 종목 수 · 워밍업 뺀 세트 수');
   assert.ok(!step1.includes('body-part-grid'), '계획이 있으면 부위 카드는 기본 루틴 뒤로');
 
   app.openWeekSession('PUSH');
@@ -393,10 +393,12 @@ test('2단계 — Claude 종목 줄은 이름 + 세트 요약, 헤더 합계는 
   importRoutine(app);
   app.openWeekSession('PUSH');
   const html = app.renderWorkoutStep2();
-  assert.ok(html.includes('워밍업 2 · 60kg×8 · 55kg×10×2'), '세트 요약(연속 같은 값은 ×N)');
-  assert.ok(html.includes('22kg×8~10×2'), '범위 반복은 물결로 · 무게는 장비 단위(21 → 덤벨 22)');
-  assert.ok(html.includes('보조 30kg×8'), '어시스트는 보조');
-  assert.ok(html.includes('3종목 · 6세트'), '헤더: 3종목 · 작업 세트 6');
+  assert.ok(html.includes('60kg × 8회 × 1세트, 55kg × 10회 × 2세트'), '처방 줄(연속 같은 값은 묶어 N세트)');
+  assert.ok(html.includes('워밍업 2세트 · 휴식 2분 30초'), '워밍업이 있으면 휴식은 둘째 줄');
+  // 2026-11-29 사용자 결정 6: Claude 계획 무게는 장비 단위로 맞추지 않는다(옛 기대 21 → 22)
+  assert.ok(html.includes('21kg × 8~10회 × 2세트 · 휴식 1분 30초'), '범위 반복은 물결로 · 무게는 Claude 가 적은 그대로(21) · 휴식은 같은 줄');
+  assert.ok(html.includes('보조 30kg × 8회'), '어시스트는 보조');
+  assert.ok(html.includes('<span class="num">3</span>종목') && html.includes('본 세트<span class="num">6</span>'), '헤더: 3종목 · 작업 세트 6');
   assert.ok(!html.includes('undefined'), '없는 값(예상 시간)을 적지 않는다');
   assert.ok(html.includes("openExerciseEdit('preview', 0)"));
 });
@@ -427,15 +429,16 @@ test('편집 시트 — Claude 종목: 무게(작업 세트 일괄·장비 단�
   assert.equal(ex().claudeSets.filter((s) => s.warmup).length, 2, '워밍업은 세트 수 조절에서 빠진다');
   // 요약·헤더가 편집을 따라온다
   const html = app.renderWorkoutStep2();
-  assert.ok(html.includes('워밍업 2 · 65kg×9'), '요약이 편집을 따라온다');
-  assert.ok(html.includes('3종목 · 4세트'), '헤더 합계가 편집을 따라온다');
+  assert.ok(html.includes('65kg × 9회 × 1세트') && html.includes('워밍업 2세트'), '처방이 편집을 따라온다');
+  assert.ok(html.includes('본 세트<span class="num">4</span>'), '헤더 합계가 편집을 따라온다');
   assert.equal(app.storage.get(app.KEYS.WORKOUT_WIZARD).generatedRoutine.exercises[0].claudeSets.length, 3, '편집이 저장된다');
 
   // 덤벨은 2kg 단위, 범위 반복은 폭을 지킨 채 이동
   app.state.exerciseEdit = null;
   app.openExerciseEdit('preview', 1);
   app.adjustExerciseEdit('weight', 2);
-  assert.deepEqual(app.state.generatedRoutine.exercises[1].claudeSets.map((s) => s.weight), [24, 24], '21+2=23 → 덤벨 2kg 단위로 스냅(24)');
+  // 2026-11-29 사용자 결정 6: 손 편집 ± 는 정확히 더한다(옛 기대 23 → 24 스냅)
+  assert.deepEqual(app.state.generatedRoutine.exercises[1].claudeSets.map((s) => s.weight), [23, 23], '21+2=23 그대로');
   app.adjustExerciseEdit('reps', -1);
   assert.deepEqual(app.state.generatedRoutine.exercises[1].claudeSets.map((s) => s.reps), ['7-9', '7-9']);
 
@@ -466,7 +469,8 @@ test('Claude 세트 그대로 실행 — 무게는 장비 단위 스냅만, 반�
     [[30, 8, true, 60], [45, 5, true, 90], [60, 8, false, 150], [55, 10, false, 120], [55, 10, false, 120]]);
   assert.equal(ex0.scheme, 'straight');
   const ex1 = s.exercises[1];
-  assert.deepEqual(plain(ex1.sets.map((st) => [st.weight, st.reps, st.repsMin, st.repsMax])), [[22, 8, 8, 10], [22, 8, 8, 10]], '21kg 덤벨 → 22kg(2kg 단위 반올림)');
+  // 2026-11-29 사용자 결정 6: Claude 계획 무게는 반올림하지 않는다(옛 기대 21 → 22)
+  assert.deepEqual(plain(ex1.sets.map((st) => [st.weight, st.reps, st.repsMin, st.repsMax])), [[21, 8, 8, 10], [21, 8, 8, 10]], '21kg 덤벨 그대로');
   assert.equal(ex1.targetReps, '8-10');
   assert.equal(ex1.sets[1].rest, undefined, 'restSec null 은 비워 둔다');
   assert.equal(s.exercises[2].sets[0].weight, 30, '어시스트 보조 무게 그대로');
@@ -606,7 +610,7 @@ test('Claude 연결 시트 — 더보기 줄 · 가림 입력 · 저장·지금 
   app.setTimeout = (fn) => { fn(); return 0; };
   app.navBack();
   assert.equal(app.state.claudeSyncSheetOpen, false, '뒤로가기가 시트를 닫는다');
-  const src = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const src = readScreensSource();
   const handler = src.slice(src.indexOf("document.addEventListener('touchend'"));
   assert.ok(handler.slice(0, handler.indexOf('var touch = e.changedTouches[0]')).includes('if (state.claudeSyncSheetOpen) return;'), '스와이프 가드');
   const renderSrc = src.slice(src.indexOf('function render()'), src.indexOf('function renderResetConfirm()'));
@@ -640,7 +644,9 @@ test('지금 보내기 — 토스트 없이 시트 안에서: 코드 없음·실
   app.setClaudeSyncState({ lastUploadAt: '2026-09-27T03:05:00.000Z', lastUploadHash: app.claudeSnapshotHash(app.buildClaudeSnapshot()) });
   app.sendClaudeSnapshotNow();
   await tick();
-  assert.equal(calls.length, 1, '해시가 같아도 [지금 보내기]는 보낸다');
+  const snaps = () => calls.filter((c) => c.url === '/api/snapshot').length;
+  assert.equal(snaps(), 1, '해시가 같아도 [지금 보내기]는 보낸다');
+  assert.equal(calls.filter((c) => c.url === '/api/backup').length, 1, '서버 백업도 함께 보낸다(고침 A)');
   assert.deepEqual(toasts, [], '성공해도 토스트는 없다');
   const at = app.getClaudeSyncState().lastUploadAt;
   assert.notEqual(at, '2026-09-27T03:05:00.000Z');
@@ -651,7 +657,7 @@ test('지금 보내기 — 토스트 없이 시트 안에서: 코드 없음·실
   fail = true;
   app.sendClaudeSnapshotNow();
   await tick();
-  assert.equal(calls.length, 2);
+  assert.equal(snaps(), 2);
   assert.deepEqual(toasts, [], '실패해도 토스트는 없다');
   sheet = app.renderClaudeSyncSheet();
   assert.ok(warnLine(sheet, '보내지 못했어요. 연결 코드를 확인해 주세요'), '실패 안내 한 줄');
@@ -704,6 +710,7 @@ test('디자인 규칙 — js/ai.js 문구도 화면 규칙을 지킨다 (이모
   strs.forEach((s) => {
     assert.ok(!/(합니다|됩니다|입니다|습니다)/.test(s), '합니다체: ' + s);
     assert.ok(!/[가-힣][^A-Za-z<>]{0,4}!/.test(s), '느낌표: ' + s);
+    assert.ok(!/[\u2014\u2013]/.test(s), '줄표(— –): ' + s);
     assert.ok([...s].length <= 40, '40자 초과: ' + s);
   });
 });
@@ -717,7 +724,7 @@ test('디자인 규칙 — js/ai.js 도 11px 하한 · CSS 에 있는 클래스�
       assert.ok(Number(m[1] || m[2]) >= 11, '11px 미만 글씨: ' + l.trim().slice(0, 80));
     }
   });
-  const css = fs.readFileSync(path.join(DIR, '..', 'css', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
   const defined = new Set();
   for (const [, selector] of css.matchAll(/([^{}]+)\{/g)) {
     if (selector.includes('@')) continue;
@@ -753,7 +760,7 @@ test('시점 — 코드가 있으면 init() 끝에서 보내고(POST) 받아 온
 test('시점 — 운동 완료·유산소 저장 뒤에는 보내기만 한다 (계획 요청 없음)', async () => {
   const app = loadApp();
   withToken(app);
-  const calls = fakeFetch(app, { '/api/snapshot': () => ({ ok: true }) });
+  const calls = fakeFetch(app, { '/api/snapshot': () => ({ ok: true }), '/api/backup': () => ({ ok: true }) });
 
   // 운동 완료
   app.selectBodyPart('push');
@@ -765,15 +772,17 @@ test('시점 — 운동 완료·유산소 저장 뒤에는 보내기만 한다 (
   ex.sets[si].completed = true;
   app.finalizeSession();
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(calls.map((c) => [c.url, c.init.method]), [['/api/snapshot', 'POST']], '운동 완료 뒤');
+  // 2026-11-29: 운동 완료 뒤에도 서버 백업(/api/backup POST, 하루 한 번)을 보낸다(finalizeSession → uploadServerBackup)
+  assert.deepEqual(calls.map((c) => [c.url, c.init.method]), [['/api/snapshot', 'POST'], ['/api/backup', 'POST']], '운동 완료 뒤');
   assert.ok(JSON.parse(calls[0].init.body).workouts.length >= 1, '방금 끝낸 운동이 스냅샷에 들어간다');
 
   // 유산소 저장
   app.saveCardioSession({ id: 'c_now', date: app.getTodayStr(), mode: 'walk', totalSec: 600, completed: true, rpe: null,
     segments: [{ type: 'walk', sec: 600, targetSpeed: 5, actualSpeed: 5, incline: 6 }] });
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(calls.map((c) => c.url), ['/api/snapshot', '/api/snapshot'], '유산소 저장 뒤');
-  assert.equal(JSON.parse(calls[1].init.body).cardio[0].date, app.getTodayStr());
+  // 2026-11-29: 서버 백업은 하루 한 번이라 같은 날 운동 완료 때 이미 보냈다 → 유산소 뒤엔 스냅샷만, 계획 요청(/api/plan)은 여전히 없다
+  assert.deepEqual(calls.map((c) => c.url), ['/api/snapshot', '/api/backup', '/api/snapshot'], '유산소 저장 뒤');
+  assert.equal(JSON.parse(calls[2].init.body).cardio[0].date, app.getTodayStr());
 });
 
 test('시점 — 다시 보일 때: 60초가 지나면 동기화하고, 숨은 상태에서는 하지 않는다', async () => {
@@ -874,7 +883,8 @@ test('Claude 세션 편집 — 시작 전 종목도 워밍업을 새로 만들�
   app.adjustExerciseEdit('weight', 2);
   app.adjustExerciseEdit('reps', 1);
   assert.deepEqual(plain(ex.sets.map((st) => [st.weight, st.reps, st.repsMin, st.repsMax, st.isWarmup, st.rest === undefined ? null : st.rest])),
-    [[24, 9, 9, 11, false, 90], [24, 9, 9, 11, false, null], [24, 9, 9, 11, false, null]]);
+    // 2026-11-29 사용자 결정 6: Claude 무게(21)를 반올림하지 않으니 손 편집 +2 는 정확히 21 + 2 = 23(옛 기대 22 + 2 = 24)
+    [[23, 9, 9, 11, false, 90], [23, 9, 9, 11, false, null], [23, 9, 9, 11, false, null]]);
   assert.equal(ex.targetReps, '9-11');
 });
 
@@ -886,7 +896,9 @@ test('Claude 세션 — 종목 교체는 받은 세트를 그대로 두고 이�
   const before = setRows(ex);
   app.applyExerciseSwap(ex, '덤벨 인클라인 벤치 프레스');
   assert.equal(ex.name, '덤벨 인클라인 벤치 프레스');
-  assert.deepEqual(setRows(ex), before, '세트 그대로');
+  // 2026-11-29: Claude 무게(21)는 이제 그대로 들어오고, 교체 때만 새 장비 단위로 맞춘다 → 덤벨 2kg 단위 22
+  assert.deepEqual(setRows(ex).map((r) => r[0]), [22, 22], '21kg → 덤벨 2kg 단위(22)');
+  assert.deepEqual(setRows(ex).map((r) => r.slice(1)), before.map((r) => r.slice(1)), '반복·워밍업·휴식 그대로');
   assert.equal(ex.scheme, 'straight');
   app.applyExerciseSwap(ex, '스미스 머신 벤치 프레스');
   assert.deepEqual(setRows(ex).map((r) => r[0]), [20, 20], '22kg → 스미스 5kg 단위(20)');
@@ -922,10 +934,12 @@ test('2단계·편집 시트 — 무게는 장비 단위로 맞춘 값(세션 �
   importRoutine(app);
   app.openWeekSession('PUSH');
   const ex1 = app.state.generatedRoutine.exercises[1];
-  assert.ok(app.renderWorkoutStep2().includes('22kg×8~10×2'));
-  assert.equal(app.claudeEditValues(ex1).weight, 22);
+  // 2026-11-29 사용자 결정 6: Claude 계획 무게는 장비 단위로 맞추지 않는다(옛 기대 22)
+  assert.ok(app.renderWorkoutStep2().includes('21kg × 8~10회 × 2세트'));
+  assert.equal(app.claudeEditValues(ex1).weight, 21);
   app.openExerciseEdit('preview', 1);
-  assert.ok(app.buildExerciseEditSheetHtml().includes('>22<'), '편집 시트 무게 칸 22');
+  // 2026-11-29: 편집 시트 무게가 직접 입력칸(<input>)이 되어 글자 '>21<' 대신 value="21"
+  assert.ok(app.buildExerciseEditSheetHtml().includes('value="21"'), '편집 시트 무게 칸 21');
   assert.deepEqual(ex1.claudeSets.map((cs) => cs.weight), [21, 21], '저장 원값은 그대로');
 });
 
@@ -1186,12 +1200,12 @@ test('운동 탭 주간 화면 — 머리 줄(끝낸 수 없음) · 남은 카�
   app.applyClaudePlans({ week: fourDayWeek(app), cardio: null });
   app.setTab('workout');
   const html = app.renderWorkout();
-  assert.ok(html.includes('>이번 주</p>'), '머리 줄 라벨');
+  assert.ok(html.includes('>이번 주</h1>'), '머리 줄 제목');
   assert.ok(!/\d\/\d/.test(html), '끝낸 수/전체는 홈 카드에만 (같은 사실 반복 금지)');
   const cardLabels = [...html.matchAll(/<p class="week-session-label">([^<]*)<\/p>/g)].map((m) => m[1]);
   assert.deepEqual(cardLabels, ['하체 A', '하체 B', '상체 B'], '지난번 upper → 하체 먼저, 끝난 상체 A 는 카드에서 빠짐');
-  assert.ok(html.includes('1종목 · 2세트') && html.includes('1종목 · 2세트'), '카드 한 줄(워밍업 뺀 세트)');
-  assert.ok(html.includes('<span>상체 A · ' + app.weekdayKrOf(ws) + '</span>') && html.includes(app.icon('check', 14)), '끝난 줄: check + label · 요일');
+  assert.ok(html.includes('<span class="num">1</span>종목') && html.includes('본 세트<span class="num">2</span>'), '카드 숫자 줄(워밍업 뺀 세트)');
+  assert.ok(html.includes('wk-done-name">상체 A</span>') && html.includes(app.weekdayKrOf(ws) + '요일 끝') && html.includes(app.icon('check', 18)), '끝난 줄: check + label + 요일');
   assert.ok(!/week-done-row"[^>]*onclick/.test(html), '끝난 줄은 누를 수 없다');
   assert.ok(html.indexOf('week-session-card') < html.indexOf('week-done-row') && html.indexOf('week-done-row') < html.indexOf('showBasicRoutine()'), '카드 → 끝난 줄 → 기본 루틴');
   assert.ok(!html.includes('body-part-grid'));
@@ -1230,7 +1244,7 @@ test('주간 세션 실행 — 카드 → 2단계 → 시작 → 저장: 기록�
   app.openWeekSession('상체 B');
   assert.equal(app.state.workoutWizardStep, 2);
   assert.equal(app.state.selectedBodyPart, 'upper');
-  assert.ok(app.renderWorkout().includes('1종목 · 2세트'), '2단계 머리 줄');
+  assert.ok(app.renderWorkout().includes('본 세트<span class="num">2</span>'), '2단계 머리 숫자 줄');
   app.startGeneratedRoutine();
   const s = app.state.activeSession;
   assert.equal(s.source, 'claude');
@@ -1250,7 +1264,7 @@ test('주간 세션 실행 — 카드 → 2단계 → 시작 → 저장: 기록�
   app.state.completedSession = null;
   app.state.currentTab = 'workout';
   const html = app.renderWorkout();
-  assert.ok(html.includes('<span>상체 B · ' + app.weekdayKrOf(app.getTodayStr()) + '</span>'), '끝난 줄로 내려간다');
+  assert.ok(html.includes('wk-done-name">상체 B</span>') && html.includes(app.weekdayKrOf(app.getTodayStr()) + '요일 끝'), '끝난 줄로 내려간다');
   const cardLabels = [...html.matchAll(/<p class="week-session-label">([^<]*)<\/p>/g)].map((m) => m[1]);
   assert.deepEqual(cardLabels, ['하체 A', '하체 B', '상체 A'], '방금 upper 를 했으니 하체 먼저');
   assert.deepEqual(plain(app.weekPlanDoneMap(app.state.weekPlan, app.state.data.workoutLog)), { '상체 B': app.getTodayStr() });
@@ -1275,7 +1289,7 @@ test('손 편집 보존 — 편집 → 다른 세션 → 다시 열면 편집본
   app.openWeekSession('상체 A');
   assert.deepEqual(plain(app.state.generatedRoutine.exercises), edited, '다시 열면 편집본');
   app.backToStep1();
-  assert.ok(app.renderWorkout().includes('1종목 · 3세트'), '카드도 편집본을 센다');
+  assert.ok(app.renderWorkout().includes('본 세트<span class="num">3</span>'), '카드도 편집본을 센다');
 
   // Claude 가 상체 A 를 다시 저장(세션 updatedAt 변경) → 원본
   const wk = fourDayWeek(app, { updatedAt: REV2 });
@@ -1450,7 +1464,7 @@ test('키보드 — 세션 카드에 초점 → Enter → 2단계, 홈 카드 �
   assert.equal(card.el.clicked, before);
 
   // 화면 파일의 role="button" 은 전부 tabindex 가 있다
-  for (const f of ['screens.js', 'bodymap.js', 'core.js', 'ai.js']) {
+  for (const f of [...SCREEN_FILES, 'bodymap.js', 'core.js', 'ai.js']) {
     const src = fs.readFileSync(path.join(DIR, '..', 'js', f), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     for (const m of src.matchAll(/role="button"(?!\])[^>]{0,40}/g)) assert.ok(/tabindex=/.test(m[0]), f + ': ' + m[0]);
   }
@@ -1466,10 +1480,10 @@ test('끝난 세션이 계획에서 빠진 경우 — 끝난 줄(✓·요일)로
   app.applyClaudePlans({ week: fourDayWeek(app), cardio: null });   // 전신 X 는 계획에 없다
   app.setTab('workout');
   const html = app.renderWorkout();
-  assert.ok(html.includes('<span>전신 X · ' + app.weekdayKrOf(ws) + '</span>'), '끝난 줄');
+  assert.ok(html.includes('wk-done-name">전신 X</span>') && html.includes(app.weekdayKrOf(ws) + '요일 끝'), '끝난 줄');
   assert.equal((html.match(/week-session-card/g) || []).length, 4, '남은 카드는 계획 4개 그대로');
   app.setTab('home');
-  assert.ok(app.renderHome().includes('>1 / 5<'), '끝낸 1 / 전체 4+1');
+  assert.ok(app.renderHome().includes('home-count num">1<span class="home-slash"> / </span>5<'), '끝낸 1 / 전체 4+1');
 });
 
 // ═══ 14. 다음 주 계획 준비 표시 (지시서 v72 · 1절) ═══
@@ -1570,7 +1584,7 @@ test('홈 카드 — 이번 주 계획 없음: 다음 주 계획이 있으면 �
   // 카드 맨 아래 — 줄 뒤에 카드가 닫힌다
   const at = html.indexOf(NEXT_LINE);
   assert.ok(html.indexOf('계획이 없어요') < at);
-  assert.ok(html.slice(at).startsWith(NEXT_LINE + '3일</p></div></div>'), '카드 맨 아래가 아니다');
+  assert.ok(html.slice(at).startsWith(NEXT_LINE + '3일</p></div>'), '카드 맨 아래가 아니다');
   // 누를 수 없는 글자 줄 — onclick·role·tabindex 없음, 카드도 눌리지 않는다
   const tag = html.slice(html.lastIndexOf('<p', at), at);
   assert.ok(!/onclick|role=|tabindex/.test(tag), '누를 수 있는 줄: ' + tag);
@@ -1589,7 +1603,7 @@ test('홈 카드 — 이번 주 계획 있음: 다음 주 계획이 있으면 �
   const html = app.renderHome();
   const at = html.indexOf(NEXT_LINE);
   assert.ok(at !== -1);
-  assert.ok(html.slice(at).startsWith(NEXT_LINE + '5일</p></div></div>'), '카드 맨 아래가 아니다');
+  assert.ok(html.slice(at).startsWith(NEXT_LINE + '5일</p></div>'), '카드 맨 아래가 아니다');
   assert.ok(html.indexOf('openWeekPlanFromHome()') < at, '카드 안에 있다');
   // 카드 전체 동작만 — 줄에는 따로 onclick·role·tabindex 가 없다
   assert.ok(!/onclick|role=|tabindex/.test(html.slice(html.lastIndexOf('<p', at), at)));
@@ -1597,7 +1611,7 @@ test('홈 카드 — 이번 주 계획 있음: 다음 주 계획이 있으면 �
   assert.ok(!app.renderWorkout().includes(NEXT_LINE), '운동 탭에 들어갔다');
 });
 
-test('홈 카드 다음 주 줄 — 문구 · 흐린 글자색(주황 아님) · 11px', () => {
+test('홈 카드 다음 주 줄 — 문구 · 흐린 글자색(주황 아님) · 11px 이상', () => {
   const app = loadApp();
   app.setTab('home');
   app.applyClaudePlans({ week: null, nextWeek: nextWeekPlan(app, { days: 4 }), cardio: null });
@@ -1605,8 +1619,8 @@ test('홈 카드 다음 주 줄 — 문구 · 흐린 글자색(주황 아님) ·
   const at = html.indexOf(NEXT_LINE);
   const tag = html.slice(html.lastIndexOf('<p', at), at);
   assert.ok(html.includes(NEXT_LINE + '4일</p>'));
-  assert.ok(/class="[^"]*text-\[11px\]/.test(tag), '11px: ' + tag);
-  assert.ok(/class="[^"]*text-stone-500/.test(tag), '흐린 글자색: ' + tag);
+  assert.ok(/class="home-next-week"/.test(tag), '흐린 글자 줄: ' + tag);
+  assert.match(readAppCss(), /\.home-next-week\s*\{[^}]*font-size:\s*1[1-9]px;[^}]*color:\s*var\(--text-muted\)/, '11px 이상 · 흐린 글자색');
   assert.ok(!/accent|--warn|--danger|--success|--purple/.test(tag), '강조색: ' + tag);
 });
 
@@ -1687,4 +1701,50 @@ test('스냅샷 — 8주 창 비교도 정규화된 날짜로 (한 자리 날짜
   assert.equal(validateSnapshot(snap), null);
   assert.deepEqual(snap.workouts.map((w) => [w.sessionName, w.date]), [['IN', d(55)]]);
   assert.deepEqual(snap.olderLastPerformed.map((o) => [o.name, o.date]), [['바벨 컬', d(56)]]);
+});
+
+// ═══ 3-가. 예상 시간 · 유산소 하위 화면 (2026-11-29) ═══
+test('estimateSessionMinutes — 모든 세트(워밍업 포함) × (45초 + 휴식, 없으면 120초), 5분 단위', () => {
+  const app = loadApp();
+  // 3 × (45 + 150) = 585초 = 9.75분 → 10
+  assert.equal(app.estimateSessionMinutes({ exercises: [{ sets: [{ restSec: 150 }, { restSec: 150 }, { restSec: 150 }] }] }), 10);
+  // 워밍업도 센다: 2 × (45 + 60) + 3 × (45 + 120) = 705초 = 11.75분 → 10
+  assert.equal(app.estimateSessionMinutes({ exercises: [{ claudeSets: [{ warmup: true, restSec: 60 }, { warmup: true, restSec: 60 }, {}, {}, {}] }] }), 10);
+  // 휴식 없음 20세트 = 20 × 165초 = 55분
+  assert.equal(app.estimateSessionMinutes({ exercises: [{ claudeSets: Array.from({ length: 20 }, () => ({})) }] }), 55);
+  assert.equal(app.estimateSessionMinutes({ exercises: [] }), 0);
+  assert.equal(app.estimateSessionMinutes(null), 0);
+
+  // 운동 탭 카드 · 미리보기 머리 · 홈 「다음 세션」 줄이 같은 값을 쓴다
+  importRoutine(app);
+  const plan = app.state.weekPlan;
+  const s = plan.sessions[0];
+  const m = app.estimateSessionMinutes({ exercises: app.claudeWeekSessionExercises(plan, s) });
+  assert.ok(m > 0);
+  assert.ok(app.renderWorkout().includes('약<span class="num">' + m + '</span>분'), '운동 탭 카드');
+  app.openWeekSession(s.label);
+  assert.ok(app.renderWorkoutStep2().includes('약<span class="num">' + m + '</span>분'), '미리보기 머리');
+  app.backToStep1();
+  app.state.currentTab = 'home';
+  assert.ok(app.renderHome().includes('종목 · 약 ' + m + '분'), '홈 다음 세션 줄');
+});
+
+test('유산소 — 운동 탭 줄 → 하위 화면, ← 와 뒤로 가기로 운동 탭, 탭을 옮기면 닫힘', () => {
+  const app = loadApp();
+  app.setTab('workout');
+  assert.ok(app.renderWorkout().includes('openWorkoutCardio()'), '계획 없는 운동 탭(부위 카드)에도 유산소 줄');
+  app.openWorkoutCardio();
+  const html = app.renderWorkout();
+  assert.ok(html.includes('setCardioMode(') && html.includes('closeWorkoutCardio()'), '유산소 화면 + 머리 ←');
+  assert.equal(app.getTopLayer(), 'workoutCardio');
+  app.navBack();
+  assert.equal(app.state.workoutCardioOpen, false);
+  assert.equal(app.state.currentTab, 'workout');
+
+  importRoutine(app);
+  const week = app.renderWorkout();
+  assert.ok(week.indexOf('showBasicRoutine()') < week.indexOf('openWorkoutCardio()'), '계획 있는 운동 탭: 기본 루틴 → 유산소');
+  app.openWorkoutCardio();
+  app.setTab('home');
+  assert.equal(app.state.workoutCardioOpen, false, '다른 탭으로 옮기면 닫힌다');
 });

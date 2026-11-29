@@ -10,8 +10,6 @@ var KEYS = {
   BODY_LOG: 'fitness_body_log',
   PERSONAL_RECORDS: 'fitness_personal_records',
   INITIALIZED: 'fitness_initialized',
-  EXERCISES_CACHE: 'fitness_exercises_cache',
-  EXERCISES_VERSION: 'fitness_exercises_version',
   SETTINGS: 'fitness_settings',
   ONE_RM_DATA: 'fitness_one_rm_data',
   ONE_RM_INITIALIZED: 'fitness_one_rm_initialized',
@@ -32,7 +30,11 @@ var KEYS = {
   // 다음 주 계획 WeekPlan (홈 카드 한 줄용 · 서버에서 받아 온 것 · 백업 제외)
   NEXT_WEEK_PLAN: 'fitness_next_week_plan',
   // 주간 세션 손 편집 { 'weekStart|label': { rev: 세션 updatedAt, exercises } } (백업 제외)
-  WEEK_EDITS: 'fitness_week_edits'
+  WEEK_EDITS: 'fitness_week_edits',
+  // 종목 이름 정리(migrateExerciseNames)를 끝낸 표시 { at } (백업 제외 · 복원하면 지워져 복원본도 다시 정리)
+  NAME_MIGRATION: 'fitness_name_migration_v1',
+  // 이름 정리 직전의 전체 백업(내보내기와 같은 모양) — 60일 뒤 init 에서 지운다 (백업 제외)
+  BACKUP_BEFORE_RENAME: 'fitness_backup_before_rename'
 };
 
 var storage = {
@@ -45,16 +47,34 @@ var storage = {
       return fallback;
     }
   },
-  set: function(key, value) {
+  // 실패(용량 초과 등)하면 state.storageError 를 세우고 그 키를 state.storageErrorKeys 에 남긴다.
+  // 같은 키가 나중에 저장되면 그 키는 목록에서 빠진다(메모리의 기록이 다시 저장됐다는 뜻).
+  // quiet=true 면 실패해도 경고를 켜지 않는다 — 실패하면 원래 값으로 되돌리고 다음에 다시 하는 쓰기(이름 정리)용.
+  set: function(key, value, quiet) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      noteStorageResult(key, true);
       return true;
     } catch (e) {
       console.error('Storage error:', e);
+      if (!quiet) noteStorageResult(key, false);
       return false;
     }
   }
 };
+
+// 이름 정리 전 백업(BACKUP_BEFORE_RENAME)은 실패해도 기록이 사라지지 않는다(이름 정리를 건너뛰고 다음 실행에
+// 다시 한다) — 저장 실패 경고를 켜지 않는다. 되돌리기로 원래 값이 다시 써진 키는 ok=true 로 불러 목록에서 지운다.
+function noteStorageResult(key, ok) {
+  if (typeof state === 'undefined' || !state) return;
+  if (!ok && key === KEYS.BACKUP_BEFORE_RENAME) return;
+  var keys = Array.isArray(state.storageErrorKeys) ? state.storageErrorKeys : [];
+  var i = keys.indexOf(key);
+  if (ok && i !== -1) keys.splice(i, 1);
+  if (!ok && i === -1) keys.push(key);
+  state.storageErrorKeys = keys;
+  state.storageError = keys.length > 0;
+}
 
 function saveActiveSession() {
   storage.set(KEYS.ACTIVE_SESSION, state.activeSession);
@@ -157,14 +177,136 @@ function clearWizard() {
 // cardioLog 에 push → localStorage 저장 → 화면 재렌더.
 // CARDIO_LOG 는 BACKUP_EXCLUDE_KEYS 에 없으므로 KEYS 순회 백업/복원에 자동 포함된다(운동 데이터).
 window.saveCardioSession = function(session) {
-  if (!session) return;
+  if (!session) return false;
   if (!Array.isArray(state.data.cardioLog)) state.data.cardioLog = [];
   state.data.cardioLog.push(session);
-  storage.set(KEYS.CARDIO_LOG, state.data.cardioLog);
+  var saved = storage.set(KEYS.CARDIO_LOG, state.data.cardioLog);
   if (typeof render === 'function') render();
   // 저장 뒤 Claude 커넥터로 기록만 보낸다(코드가 없으면 요청 없음). js/ai.js
   if (typeof uploadClaudeSnapshot === 'function') uploadClaudeSnapshot();
+  // 서버 백업(하루 한 번 · 내용이 같으면 건너뜀). js/ai.js
+  if (typeof uploadServerBackup === 'function') uploadServerBackup();
+  return saved;   // 저장 결과 — 부르는 쪽(submitCardioRpe)이 성공·실패 토스트를 고른다
 };
+
+// ═══════════════════════════════════════════════
+// 종목 이름 정리 (2026-11-29, docs/big-update-plan.md 정할 것 5)
+// 옛 기록의 별칭 표기를 정본(EXERCISE_ALIASES_1RM)으로 한 번 바꾼다. 세트·날짜·무게는 손대지 않는다.
+// ═══════════════════════════════════════════════
+var BACKUP_BEFORE_RENAME_KEEP_DAYS = 60;
+
+// 순수 함수 — 입력을 고치지 않고 바뀐 복사본을 돌려준다. 두 번 돌려도 같다(정본은 별칭 표에 없다).
+// input = { workoutLog, personalRecords, oneRM, setSchemes, activeSession, wizard, weekEdits } (없는 칸은 그대로 null)
+// 반환 { data: 같은 모양, changed: 바꾼 이름 수 }
+// 1RM 표는 같은 정본으로 합쳐질 때 큰 값을, 세트법 선택은 정본에 이미 있으면 정본 쪽을 남긴다.
+function renameExercisesInData(input) {
+  var src = input || {};
+  var out = JSON.parse(JSON.stringify(src));
+  var changed = 0;
+  function canon(name) {
+    if (typeof name !== 'string') return name;
+    var c = canonicalExerciseName(name);
+    if (c !== name) changed++;
+    return c;
+  }
+  function renameExercises(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function(ex) { if (ex && typeof ex.name === 'string') ex.name = canon(ex.name); });
+  }
+  if (Array.isArray(out.workoutLog)) {
+    out.workoutLog.forEach(function(w) { if (w) renameExercises(w.exercises); });
+  }
+  if (Array.isArray(out.personalRecords)) {
+    out.personalRecords.forEach(function(pr) { if (pr && typeof pr.exerciseName === 'string') pr.exerciseName = canon(pr.exerciseName); });
+  }
+  if (out.oneRM && typeof out.oneRM === 'object' && !Array.isArray(out.oneRM)) {
+    var rm = {};
+    Object.keys(out.oneRM).forEach(function(k) {
+      var c = canon(k), v = out.oneRM[k];
+      if (rm[c] === undefined) { rm[c] = v; return; }
+      if (typeof v === 'number' && (typeof rm[c] !== 'number' || v > rm[c])) rm[c] = v;
+    });
+    out.oneRM = rm;
+  }
+  if (out.setSchemes && typeof out.setSchemes === 'object' && !Array.isArray(out.setSchemes)) {
+    var sc = {};
+    var own = out.setSchemes;
+    Object.keys(own).forEach(function(k) {
+      var c = canon(k);
+      if (c === k || own[c] === undefined) { if (sc[c] === undefined || c === k) sc[c] = own[k]; }
+    });
+    out.setSchemes = sc;
+  }
+  if (out.activeSession && typeof out.activeSession === 'object') renameExercises(out.activeSession.exercises);
+  if (out.wizard && out.wizard.generatedRoutine) renameExercises(out.wizard.generatedRoutine.exercises);
+  if (out.weekEdits && typeof out.weekEdits === 'object') {
+    Object.keys(out.weekEdits).forEach(function(k) { if (out.weekEdits[k]) renameExercises(out.weekEdits[k].exercises); });
+  }
+  return { data: out, changed: changed };
+}
+
+var RENAME_STORAGE_KEYS = {
+  workoutLog: KEYS.WORKOUT_LOG, personalRecords: KEYS.PERSONAL_RECORDS, oneRM: KEYS.ONE_RM_DATA,
+  setSchemes: KEYS.SET_SCHEMES, activeSession: KEYS.ACTIVE_SESSION, wizard: KEYS.WORKOUT_WIZARD,
+  weekEdits: KEYS.WEEK_EDITS
+};
+
+// init() 에서 한 번. 바꿀 이름이 있으면 먼저 전체 백업을 BACKUP_BEFORE_RENAME 에 남기고(이미 있으면 그대로 둔다),
+// 그 저장이 실패하면(용량 등) 이름을 바꾸지 않는다 — 다음 시작 때 다시 시도한다.
+// 쓰다가 하나라도 실패하면 원래 값으로 되돌린다. 반환 { ok, changed?, skipped?, error? }
+function migrateExerciseNames(nowIso) {
+  if (storage.get(KEYS.NAME_MIGRATION, null)) return { ok: true, skipped: 'done' };
+  var at = nowIso || new Date().toISOString();
+  var fields = Object.keys(RENAME_STORAGE_KEYS);
+  var input = {};
+  var raw = {};
+  try {
+    fields.forEach(function(f) {
+      var key = RENAME_STORAGE_KEYS[f];
+      raw[key] = localStorage.getItem(key);
+      input[f] = storage.get(key, null);
+    });
+  } catch (e) {
+    return { ok: false, error: 'read_failed' };
+  }
+  var res = renameExercisesInData(input);
+  if (res.changed > 0) {
+    if (!storage.get(KEYS.BACKUP_BEFORE_RENAME, null)) {
+      var backup = buildBackupObject();
+      if (!storage.set(KEYS.BACKUP_BEFORE_RENAME, backup, true)) return { ok: false, error: 'backup_failed' };
+    }
+    var failed = false;
+    fields.forEach(function(f) {
+      if (failed || input[f] === null || input[f] === undefined) return;
+      if (JSON.stringify(input[f]) === JSON.stringify(res.data[f])) return;
+      if (!storage.set(RENAME_STORAGE_KEYS[f], res.data[f], true)) failed = true;
+    });
+    if (failed) {
+      Object.keys(raw).forEach(function(key) {
+        try {
+          if (raw[key] === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, raw[key]);
+          noteStorageResult(key, true);   // 원래 값이 다시 써졌다 → 경고 목록에서 뺀다
+        } catch (e) {}
+      });
+      return { ok: false, error: 'write_failed' };
+    }
+    if (typeof _lastSetsCache !== 'undefined') _lastSetsCache = null;   // 최근 세트 캐시(js/domain.js)는 이름 기준
+  }
+  storage.set(KEYS.NAME_MIGRATION, { at: at, changed: res.changed });
+  return { ok: true, changed: res.changed };
+}
+
+// 이름 정리 전 백업이 60일 지났으면 지운다. 반환: 지웠는가
+function pruneBackupBeforeRename(nowMs) {
+  var b = storage.get(KEYS.BACKUP_BEFORE_RENAME, null);
+  if (!b) return false;
+  var t = new Date(b.exportedAt).getTime();
+  var now = (typeof nowMs === 'number') ? nowMs : Date.now();
+  if (!isNaN(t) && now - t < BACKUP_BEFORE_RENAME_KEEP_DAYS * 86400000) return false;
+  try { localStorage.removeItem(KEYS.BACKUP_BEFORE_RENAME); } catch (e) { return false; }
+  return true;
+}
 
 // ═══════════════════════════════════════════════
 // 데이터 백업 / 복원 (묶음1)
@@ -175,7 +317,7 @@ var BACKUP_VERSION = 1;
 
 // 앱 표시 버전 — service-worker.js 의 CACHE_VERSION 과 항상 동일하게 맞춘다(배포 때 둘 다 올림).
 // 더보기 화면 푸터에 노출 + "내 폰이 최신본인가?"를 눈으로 확인하는 단일 기준.
-var APP_VERSION = 'v73';
+var APP_VERSION = 'v74';
 // 백업에 담지 않는 키. 두 부류:
 // (1) 로컬 전용·민감 → 복원해도 그대로 보존 (Claude 연결 코드·동기화 상태)
 // (2) 임시 진행상태·파생 캐시 → 복원 시 정리 (옛 세션/캐시가 새 데이터와 충돌 방지)
@@ -186,15 +328,15 @@ var BACKUP_LOCAL_ONLY_KEYS = [
   KEYS.CLAUDE_SYNC,        // 이 기기의 전송·가져오기 기록
   KEYS.WEEK_PLAN,          // 이번 주 계획 — 서버에서 다시 받는다
   KEYS.NEXT_WEEK_PLAN,     // 다음 주 계획 — 서버에서 다시 받는다
-  KEYS.WEEK_EDITS          // 주간 세션 손 편집
+  KEYS.WEEK_EDITS,         // 주간 세션 손 편집
+  KEYS.BACKUP_BEFORE_RENAME // 이름 정리 전 백업 — 파일에 또 담으면 크기가 두 배가 된다
 ];
 var BACKUP_TRANSIENT_KEYS = [
   KEYS.ACTIVE_SESSION,     // 진행 중 세션
   KEYS.ACTIVE_CARDIO_RUN,  // 진행 중 유산소(러닝) 세션
   KEYS.REST_TIMER,
   KEYS.WORKOUT_WIZARD,
-  KEYS.EXERCISES_CACHE,    // 재생성 가능
-  KEYS.EXERCISES_VERSION
+  KEYS.NAME_MIGRATION      // 복원하면 지운다 → 다음 시작 때 복원한 기록의 옛 이름도 정본으로
 ];
 // 이 기기에서만 의미 있는 기록용 값 → 파일에 담지 않는다. 복원 시에는 "파일이 만들어진 시각"으로 다시 세팅.
 var BACKUP_META_KEYS = [
@@ -432,6 +574,7 @@ function restoreFromBackup(input) {
       try {
         if (snapshot[key] === null || snapshot[key] === undefined) localStorage.removeItem(key);
         else localStorage.setItem(key, snapshot[key]);
+        noteStorageResult(key, true);   // 원래 값이 다시 써졌다 → 경고 목록에서 뺀다
       } catch (e) { allBack = false; }
     });
     return allBack;
@@ -510,42 +653,6 @@ function getBackupStatus(nowMs) {
 }
 
 // ═══════════════════════════════════════════════
-// 데모 데이터 생성
-// ═══════════════════════════════════════════════
-function generateDemoData() {
-  var today = new Date();
-  var todayStr = today.toISOString().split('T')[0];
-  var dayOfWeek = today.getDay() || 7;
-  var monday = new Date(today);
-  monday.setDate(today.getDate() - (dayOfWeek - 1));
-  
-  var workoutLog = [
-    { id: 'd1', startTime: monday.getTime() + 10*60*60*1000, date: monday.toISOString().split('T')[0], sessionType: 'push', sessionName: 'PUSH', sessionKr: 'PUSH', duration: 52, sets: 18, exerciseCount: 6, exercises: [], completed: true },
-    { id: 'd2', startTime: monday.getTime() + 86400000 + 10*60*60*1000, date: new Date(monday.getTime() + 86400000).toISOString().split('T')[0], sessionType: 'pull', sessionName: 'PULL', sessionKr: 'PULL', duration: 48, sets: 16, exerciseCount: 6, exercises: [], completed: true }
-  ];
-  
-  var personalRecords = [
-    { id: 'p1', exerciseName: '레그 프레스', weight: 120, reps: 10, previousWeight: 115, date: new Date(today.getTime() - 2 * 86400000).toISOString().split('T')[0] },
-    { id: 'p2', exerciseName: '풀업', reps: 8, previousReps: 7, date: new Date(today.getTime() - 5 * 86400000).toISOString().split('T')[0] },
-    { id: 'p3', exerciseName: '머신 체스트 프레스', weight: 65, reps: 8, previousWeight: 62.5, date: new Date(today.getTime() - 14 * 86400000).toISOString().split('T')[0] }
-  ];
-  
-  // 체중 기록 (최근 30일 추세: 78.0 → 77.2)
-  var bodyLog = [];
-  for (var i = 30; i >= 0; i--) {
-    var d = new Date(today);
-    d.setDate(today.getDate() - i);
-    bodyLog.push({
-      date: d.toISOString().split('T')[0],
-      weight: parseFloat((78.0 - (i * 0.025) + (Math.sin(i) * 0.2)).toFixed(1)),
-      bodyFat: null
-    });
-  }
-  
-  return { workoutLog: workoutLog, personalRecords: personalRecords, bodyLog: bodyLog };
-}
-
-// ═══════════════════════════════════════════════
 // 유틸
 // ═══════════════════════════════════════════════
 function getTodayStr() {
@@ -559,14 +666,6 @@ function getDateStr(d) {
   if (!d) d = new Date();
   var kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
   return kst.toISOString().split('T')[0];
-}
-
-// KST(UTC+9) 기준 시(0~23). 원시 new Date().getHours()는 기기 시간대를 따라가므로 쓰지 않는다.
-// 용도: 이른 아침 경고(웜업 가이드) — 자는 동안 디스크가 물을 먹어 기상 직후 굽힘 응력이 약 300% 높다
-// (Adams·Dolan·Hutton 1990). docs/research/warmup-stretching.md §4-E.
-function getKstHour(d) {
-  if (!d) d = new Date();
-  return new Date(d.getTime() + 9 * 60 * 60 * 1000).getUTCHours();
 }
 
 // ── 주 계산 (KST 날짜 문자열끼리 · 기기 시간대 무관) — 주는 월요일 시작 ──
@@ -660,9 +759,6 @@ var state = {
   profileEditModalOpen: false,
   profileEdit: null,
   settings: { notifications: true, theme: 'dark', unit: 'kg' },
-  // 기록 화면
-  statsPeriod: '1month',
-  chartView: 'weight',
   // 1RM 리스트
   oneRMListOpen: false,
   // 운동 마법사 (새 구조)
@@ -677,6 +773,7 @@ var state = {
   // Claude 커넥터 (js/ai.js) — 오늘 받아 온, 아직 열지 않은 유산소. 저장하지 않는다(열 때마다 다시 받는다).
   claudeCardio: null,
   claudeSyncSheetOpen: false,   // 더보기 > Claude 연결 시트
+  serverBackupSheet: null,      // 더보기 > 서버 백업에서 되살리기 목록 시트 (js/screen-more.js)
   claudeSyncInput: '',
   claudeSyncSendError: '',     // [지금 보내기] 실패 안내 (시트 안 한 줄)
   // 자극 근육 인체도 (js/bodymap.js)
@@ -687,17 +784,69 @@ var state = {
   resetConfirming: false,  // 전체 초기화 2단계 확인
   // 뒤로가기 (묶음6-D) — 휘발(저장 안 함). 새로고침 시 history가 날아가므로 메모리에만 둔다.
   _navTabStack: ['home'],  // 탭 방문 순서(직전 탭으로 되돌리기용)
-  _navExitArmed: false     // 루트에서 '한 번 더 누르면 종료' 준비 상태
+  _navExitArmed: false,    // 루트에서 '한 번 더 누르면 종료' 준비 상태
+  // 시작한 지 6시간 넘은 진행 중 세션 — 복원하지 않고 여기 둔다(이어서 하기·저장하고 끝내기·버리기는 화면 몫)
+  staleSession: null,
+  // 저장 실패(storage.set) — 실패한 키 목록과 그 유무. noteStorageResult 가 채운다
+  storageError: false,
+  storageErrorKeys: []
 };
 
-// 간단한 토스트 함수
+// 받침 따라 조사를 고른다 — josa('해머 체스트 프레스', '을', '를') → '를'. 「을(를)」 같은 겹친 표기 대신 쓴다.
+// 첫 인자가 '으로' 면 ㄹ 받침에는 '로'를 준다(「레그 컬로」). 끝 글자가 한글·숫자·영문이 아니면 받침 없는 쪽.
+function josa(word, withBatchim, withoutBatchim) {
+  var s = String(word === null || word === undefined ? '' : word).replace(/[\s"'\u201c\u201d\u2018\u2019)\]}.,·]+$/, '');
+  var ch = s.charAt(s.length - 1);
+  var code = ch ? ch.charCodeAt(0) : 0;
+  var jong = 0;
+  if (code >= 0xAC00 && code <= 0xD7A3) jong = (code - 0xAC00) % 28;
+  else if (/[0-9]/.test(ch)) jong = ({ '0': 21, '1': 8, '3': 16, '6': 1, '7': 8, '8': 8 })[ch] || 0;
+  else if (/[A-Za-z]/.test(ch)) jong = /[lL]/.test(ch) ? 8 : (/[mnMN]/.test(ch) ? 4 : 0);
+  if (jong === 0) return withoutBatchim;
+  if (withBatchim === '으로' && jong === 8) return withoutBatchim;
+  return withBatchim;
+}
+
+// 토스트 아래 위치 — css/base.css .toast 의 bottom 과 같은 값, 토스트 두 줄 높이 어림.
+var TOAST_BASE_BOTTOM = 100;
+var TOAST_EST_HEIGHT = 64;
+
+// 화면 아래쪽 주 동작 영역(data-toast-avoid)들의 위치 → 토스트 bottom(px). 비킬 필요가 없으면 null.
+// rects: [{ top, bottom, height }] (getBoundingClientRect), viewportH: window.innerHeight.
+// 기본 자리(아래에서 100px, 두 줄 높이)에 걸치는 영역만 본다 — 가장 높은 윗변보다 12px 위.
+function toastBottomAvoiding(rects, viewportH) {
+  if (!(viewportH > 0) || !Array.isArray(rects)) return null;
+  var bandTop = viewportH - TOAST_BASE_BOTTOM - TOAST_EST_HEIGHT;
+  var minTop = null;
+  rects.forEach(function(r) {
+    if (!r || !(r.height > 0)) return;                    // 숨은 영역(display:none)
+    if (r.top >= viewportH || r.bottom <= bandTop) return; // 화면 밖이거나 기본 자리보다 위
+    if (minTop === null || r.top < minTop) minTop = r.top;
+  });
+  if (minTop === null) return null;
+  var gap = Math.max(TOAST_BASE_BOTTOM, viewportH - minTop + 12);
+  return Math.min(gap, viewportH - 72);
+}
+
+// 간단한 토스트 함수 — 모양은 css/base.css .toast (빨강 면 글자는 --on-danger, 대비 4.5:1 이상)
+// 시트·확인 창이 떠 있으면 화면 위쪽에 띄운다 — 아래에 띄우면 시트의 주 단추(저장)를 가린다.
+// 아니면 화면 아래 주 동작 영역(data-toast-avoid — 미리보기 시작 단추 줄·운동 중 「지금 세트」 면·
+// 유산소 시작 단추·스트레칭 진행 단추 줄)이 보일 때 그 윗변 12px 위로 올린다.
 function showToast(message, isError) {
   var toast = document.createElement('div');
-  var bgColor = isError ? 'var(--danger)' : 'var(--accent)';
-  var textColor = isError ? 'white' : 'var(--bg-0)';
-  var shadow = isError ? 'rgba(var(--danger-rgb),0.4)' : 'rgba(var(--accent-rgb),0.4)';
-  toast.style.cssText = 'position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: ' + bgColor + '; color: ' + textColor + '; padding: 12px 24px; border-radius: 100px; font-family: var(--font); font-weight: 700; font-size: 13px; z-index: 9999; box-shadow: 0 8px 24px ' + shadow + '; max-width: 90vw; text-align: center;';
+  var overSheet = !!(document.querySelector && document.querySelector('.sheet-overlay, .manual-input-overlay, .dlg-overlay, .mm-zoom-overlay'));
+  toast.className = 'toast' + (isError ? ' toast-error' : '') + (overSheet ? ' toast-top' : '');
+  toast.setAttribute('role', isError ? 'alert' : 'status');
   toast.textContent = message;
+  var avoidEls = !overSheet && document.querySelectorAll ? document.querySelectorAll('[data-toast-avoid]') : null;
+  if (avoidEls && avoidEls.length && typeof window !== 'undefined' && window.innerHeight) {
+    var rects = [];
+    for (var i = 0; i < avoidEls.length; i++) {
+      if (avoidEls[i].getBoundingClientRect) rects.push(avoidEls[i].getBoundingClientRect());
+    }
+    var bottom = toastBottomAvoiding(rects, window.innerHeight);
+    if (bottom !== null) toast.style.bottom = bottom + 'px';
+  }
   document.body.appendChild(toast);
   setTimeout(function() {
     toast.style.opacity = '0';
@@ -706,68 +855,79 @@ function showToast(message, isError) {
   }, 2200);
 }
 
+// 확인·안내 팝업 공용 틀 — 모양은 css/base.css .dlg-* (시안 A 알약 단추, 높이 48px)
+function makeDialogShell() {
+  var overlay = document.createElement('div');
+  overlay.className = 'dlg-overlay';
+  var card = document.createElement('div');
+  card.className = 'dlg-card';
+  card.setAttribute('role', 'alertdialog');
+  card.setAttribute('aria-modal', 'true');
+  overlay.appendChild(card);
+  return { overlay: overlay, card: card };
+}
+
 // 앱 스타일 확인 팝업 (크롬 기본 confirm 대체 — 디자인 통일).
 // onConfirm은 "확인" 버튼을 눌렀을 때만 호출. opts: { confirmLabel, cancelLabel, danger }
+// 강조는 주 동작 1개만: 보통은 주황 면, 위험 동작(danger)은 빨강 글자·테두리.
 function showConfirm(message, onConfirm, opts) {
   opts = opts || {};
-  var overlay = document.createElement('div');
-  overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9998; display: flex; align-items: center; justify-content: center; padding: 28px; animation: fadeIn 0.15s ease;';
-
-  var card = document.createElement('div');
-  card.style.cssText = 'background: var(--bg-1); border: 1px solid var(--bg-3); border-radius: 16px; padding: 20px; width: 100%; max-width: 320px; box-shadow: 0 20px 60px rgba(var(--black-rgb), 0.5);';
+  var shell = makeDialogShell();
+  var overlay = shell.overlay, card = shell.card;
 
   var msg = document.createElement('p');
-  msg.style.cssText = 'font-family: var(--font); font-size: 14px; line-height: 1.55; color: var(--text-soft); margin-bottom: 18px; white-space: pre-line; word-break: keep-all;';
+  msg.className = 'dlg-msg';
   msg.textContent = message;
 
   var btnRow = document.createElement('div');
-  btnRow.style.cssText = 'display: flex; gap: 8px;';
+  btnRow.className = 'dlg-actions';
 
   var cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'btn dlg-btn btn-quiet';
   cancelBtn.textContent = opts.cancelLabel || '취소';
-  cancelBtn.style.cssText = 'flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--bg-3); background: transparent; color: var(--text-muted); font-family: var(--font); font-weight: 700; font-size: 13px;';
 
   var okBtn = document.createElement('button');
+  okBtn.type = 'button';
+  okBtn.className = 'btn dlg-btn ' + (opts.danger ? 'dlg-btn-danger' : 'dlg-btn-main');
   okBtn.textContent = opts.confirmLabel || '확인';
-  okBtn.style.cssText = 'flex: 1; padding: 12px; border-radius: 10px; border: none; background: ' + (opts.danger ? 'var(--danger)' : 'var(--accent)') + '; color: ' + (opts.danger ? 'white' : 'var(--bg-0)') + '; font-family: var(--font); font-weight: 800; font-size: 13px;';
 
   function close() { overlay.remove(); }
   cancelBtn.onclick = close;
   overlay.onclick = function(e) { if (e.target === overlay) close(); };
   okBtn.onclick = function() { close(); onConfirm(); };
 
+  // 키보드: 확인 창으로 초점을 옮긴다(덮어쓰기 같은 위험한 확인은 취소에, 그 밖은 확인 단추에).
   btnRow.appendChild(cancelBtn);
   btnRow.appendChild(okBtn);
   card.appendChild(msg);
   card.appendChild(btnRow);
-  overlay.appendChild(card);
   document.body.appendChild(overlay);
+  try { (opts.danger ? cancelBtn : okBtn).focus(); } catch (e) {}
 }
 
 // 앱 스타일 안내 팝업 (버튼 1개 — 크롬 기본 alert 대체).
 // 여러 줄 안내(\n)를 그대로 보여주므로 오류 안내처럼 설명이 필요한 곳에 쓴다.
 function showAlert(message, opts) {
   opts = opts || {};
-  var overlay = document.createElement('div');
-  overlay.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 9998; display: flex; align-items: center; justify-content: center; padding: 28px; animation: fadeIn 0.15s ease;';
-
-  var card = document.createElement('div');
-  card.style.cssText = 'background: var(--bg-1); border: 1px solid var(--bg-3); border-radius: 16px; padding: 20px; width: 100%; max-width: 320px; box-shadow: 0 20px 60px rgba(var(--black-rgb), 0.5);';
+  var shell = makeDialogShell();
+  var overlay = shell.overlay, card = shell.card;
 
   if (opts.title) {
     var title = document.createElement('p');
-    title.style.cssText = 'font-family: var(--font); font-size: 14px; font-weight: 800; color: ' + (opts.danger ? 'var(--danger)' : 'var(--accent)') + '; margin-bottom: 8px;';
+    title.className = 'dlg-title' + (opts.danger ? ' dlg-title-danger' : '');
     title.textContent = opts.title;
     card.appendChild(title);
   }
 
   var msg = document.createElement('p');
-  msg.style.cssText = 'font-family: var(--font); font-size: 14px; line-height: 1.55; color: var(--text-soft); margin-bottom: 18px; white-space: pre-line; word-break: keep-all;';
+  msg.className = 'dlg-msg';
   msg.textContent = message;
 
   var okBtn = document.createElement('button');
+  okBtn.type = 'button';
+  okBtn.className = 'btn btn-block dlg-btn dlg-btn-main';
   okBtn.textContent = opts.confirmLabel || '확인';
-  okBtn.style.cssText = 'width: 100%; padding: 12px; border-radius: 10px; border: none; background: var(--accent); color: var(--bg-0); font-family: var(--font); font-weight: 800; font-size: 13px;';
 
   function close() { overlay.remove(); if (typeof opts.onClose === 'function') opts.onClose(); }
   okBtn.onclick = close;
@@ -775,8 +935,8 @@ function showAlert(message, opts) {
 
   card.appendChild(msg);
   card.appendChild(okBtn);
-  overlay.appendChild(card);
   document.body.appendChild(overlay);
+  try { okBtn.focus(); } catch (e) {}
 }
 
 // HTML 이스케이프 (innerHTML/속성 값에 사용자·AI 텍스트 넣을 때)
@@ -790,6 +950,16 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// formatSetsSummary 글자 → 화면용 HTML. 「 / 」 로 나눈 무게 × 횟수 묶음마다 줄바꿈 없는 덩어리로 감싸
+// 줄은 「 / 」 에서만 바뀐다(「35kg ×」·「10회」 가 두 줄로 갈라지지 않게). 글자 판 함수는 그대로 둔다.
+function setsSummaryHtml(text) {
+  var s = String(text == null ? '' : text);
+  if (!s) return '';
+  return s.split(' / ').map(function(part) {
+    return '<span class="nowrap">' + escapeHtml(part) + '</span>';
+  }).join(' / ');
+}
+
 // ═══════════════════════════════════════════════
 // 기록 화면 - 데이터 계산 헬퍼
 // ═══════════════════════════════════════════════
@@ -801,16 +971,6 @@ function getPeriodDays(period) {
     case '3month': return 90;
     case 'all': return 9999;
     default: return 30;
-  }
-}
-
-function getPeriodLabel(period) {
-  switch (period) {
-    case '1week': return '1주';
-    case '1month': return '1개월';
-    case '3month': return '3개월';
-    case 'all': return '전체';
-    default: return '1개월';
   }
 }
 
@@ -836,13 +996,21 @@ function init() {
   var initialized = storage.get(KEYS.INITIALIZED);
   
   if (!initialized) {
+    // 첫 실행 — 프로필 기본값만 둔다. 가짜 운동·체중·최고 기록은 넣지 않는다(빈 기록에서 시작).
     storage.set(KEYS.PROFILE, DEFAULT_PROFILE);
-    var demo = generateDemoData();
-    storage.set(KEYS.WORKOUT_LOG, demo.workoutLog);
-    storage.set(KEYS.PERSONAL_RECORDS, demo.personalRecords);
-    storage.set(KEYS.BODY_LOG, demo.bodyLog);
     storage.set(KEYS.INITIALIZED, true);
   }
+
+  // 종목 이름 정리 — 기록을 state 로 읽기 전에, 한 번만 (완료 표시 KEYS.NAME_MIGRATION)
+  migrateExerciseNames();
+  pruneBackupBeforeRename();
+
+  // 브라우저가 저장소를 마음대로 비우지 않게 요청(지원할 때만 · 결과는 기다리지 않는다)
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      Promise.resolve(navigator.storage.persist()).catch(function() {});
+    }
+  } catch (e) {}
 
   // 저장된 프로필이 없으면 기본값을 "복사해서" 쓴다 — 전역 DEFAULT_PROFILE 을 그대로 물면
   // 프로필 수정이 전역 기본값을 오염시킨다.
@@ -894,8 +1062,10 @@ function init() {
 
   // 진행 중이던 운동 세션 복원 (백그라운드/새로고침에서 돌아왔을 때)
   var savedSession = storage.get(KEYS.ACTIVE_SESSION);
+  // 시작한 지 6시간이 넘었으면 활성으로 올리지 않고 state.staleSession 에 둔다(방치 세션 — 11-10 PUSH 1427분).
   if (savedSession && savedSession.exercises && savedSession.startTime) {
-    state.activeSession = savedSession;
+    if (isStaleSession(savedSession, Date.now())) state.staleSession = savedSession;
+    else state.activeSession = savedSession;
   }
 
   // 진행 중이던 운동 마법사 상태 복원 (운동 짜는 단계가 백그라운드 후에도 유지되도록)

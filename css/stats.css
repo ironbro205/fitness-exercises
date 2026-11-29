@@ -1,0 +1,195 @@
+/* css/stats.css — 기록 탭 (시안 A s5) · 기록 상세 시트 · 체중 입력 시트 */
+
+/* ── 종목 칩 줄 — 가로 넘기기, 고른 칩은 밝은 면 ── */
+.stats-chips {
+  display: flex;
+  gap: 8px;
+  margin: 12px -20px 0;
+  padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.stats-chips::-webkit-scrollbar { display: none; }
+.stats-chip {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stats-chip[aria-pressed="true"] { background: var(--text); color: var(--on-accent); }
+.stats-chip:focus-visible, .stats .btn:focus-visible, .stats-li:focus-visible, .stats-sheet .btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ── 추정 1RM 큰 숫자 + 8주 전 ── */
+.stats-orm { margin-top: 22px; }
+.stats-orm .k { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.stats-orm .v { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+.stats-orm .big { font-size: 80px; font-weight: 600; line-height: 0.95; letter-spacing: -0.035em; }
+.stats-orm .u { font-family: var(--font-num); font-size: 24px; font-weight: 600; }
+.stats-ago { margin-left: 12px; font-size: 14px; color: var(--text-muted); }
+.stats-ago .num { color: var(--text); font-weight: 600; font-size: 15px; }
+
+/* ── 선 그래프 ── */
+.stats-chart { margin: 14px -4px 0; }
+.stats-chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.stats-grid line { stroke: var(--line); stroke-width: 1; }
+.stats-ylab text { font-size: 11px; fill: var(--text-muted); }
+.stats-fade-a { stop-color: var(--accent); stop-opacity: 0.15; }
+.stats-fade-b { stop-color: var(--accent); stop-opacity: 0; }
+.stats-area { fill: url(#statsFade); }
+.stats-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.stats-dots circle { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.stats-dot-last { fill: var(--accent); }
+.stats-vlab text { font-size: 11px; font-weight: 600; fill: var(--text); text-anchor: middle; }
+.stats-axis { display: grid; margin-top: 4px; text-align: center; }  /* .stats-chart 안 — padding-left % 가 그래프 폭 기준 */
+.stats-axis div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 2px; }  /* 옆 칸 글자와 맞닿지 않게 */
+.stats-axis .d { font-size: 11px; color: var(--text-muted); }
+.stats-axis .s { font-size: 11px; color: var(--text); font-weight: 500; line-height: 1.3; }  /* 칸보다 길면 <wbr>× 에서 줄바꿈 */
+.stats-single { margin-top: 16px; font-size: 14px; color: var(--text-muted); }
+.stats-single .num { color: var(--text); font-weight: 600; }
+
+/* ── 최고 무게 × 횟수 · 날짜 ── */
+.stats-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.stats-best .a { font-size: 15px; font-weight: 600; }
+.stats-best .a .k { color: var(--text-muted); font-weight: 500; margin-right: 6px; font-size: 14px; }
+.stats-best .b { font-size: 13px; color: var(--text-muted); }
+
+/* ── 운동 달력 ── */
+.stats-cal { padding: 10px 12px 10px; margin-top: 4px; }
+.stats-cal-h { display: flex; align-items: center; gap: 2px; }
+.stats-cal-h .m { font-size: 15px; font-weight: 600; min-width: 40px; text-align: center; }
+.stats-cal-h .c { margin-left: auto; padding-right: 4px; font-size: 13px; color: var(--text-muted); }
+.stats-cal-h .c .num { color: var(--text); font-weight: 600; font-size: 14px; }
+.stats-cal-h .btn-icon:disabled { opacity: 0.3; }
+.stats-cal-prev svg { transform: scaleX(-1); }
+.stats-cal-g { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; margin-top: 4px; padding: 0 4px; text-align: center; }
+.stats-cal-g .w { font-size: 11px; color: var(--text-muted); height: 18px; font-family: var(--font-ko); }
+.stats-cal-g .d { height: 32px; display: grid; place-items: center; position: relative; font-size: 13px; color: var(--text-muted); }
+.stats-cal-g .d > span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--r-pill); }
+.stats-cal-g .d.on > span {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+/* 오늘 — 글자를 밝게 + 밑줄 (점·강조색 없이) */
+.stats-cal-g .d.today > span { color: var(--text); font-weight: 700; }
+.stats-cal-g .d.today::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: var(--r-pill);
+  background: var(--text);
+}
+.stats-cal-g .d sup { position: absolute; top: -2px; right: 4px; font-size: 11px; font-weight: 700; color: var(--text); font-family: var(--font-num); }
+
+/* ── 카드 제목 · 빈 줄 ── */
+.stats-h { font-size: 15px; font-weight: 600; }
+.stats-sec-h { margin: 24px 4px 10px; }
+.stats-empty { margin-top: 24px; font-size: 15px; color: var(--text-muted); }
+.stats-empty-first { margin: 24px 0 16px; }
+.stats-card-empty { margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+
+/* ── 이번 주 부위별 세트 — 부위명 · 막대(한 카드 같은 절대 눈금 + 목표 세로 눈금) · 실제 / 목표 ── */
+.stats-parts { margin-top: 12px; padding: 16px 20px 14px; }
+.week-set-rows { margin-top: 10px; }
+.week-set-row { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.week-set-name { width: 64px; flex-shrink: 0; font-size: 13px; color: var(--text); }
+.week-set-bar { position: relative; flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--surface-2); }
+.week-set-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: var(--r-pill); }
+.week-set-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.week-set-num { min-width: 52px; flex-shrink: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; color: var(--text); }
+
+/* ── 최근 운동 목록 ── */
+.stats-li { gap: 12px; padding-right: 8px; }
+.stats-li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.stats-li-main .t { font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-li-main .s { font-size: 13px; color: var(--text-muted); }
+.stats-li-v { flex: none; font-size: 13px; color: var(--text-muted); }
+.stats-li-v .num { color: var(--text); font-weight: 600; font-size: 15px; }
+.stats-li-go { flex: none; display: flex; color: var(--text-muted); }
+.stats-more { width: 100%; margin-top: 8px; color: var(--text-muted); font-size: 14px; }
+.stats-more:active { background: var(--surface); }
+
+/* ── 체중 카드 ── */
+.stats-body { margin-top: 24px; padding: 16px 0 4px; }
+.stats-body-h { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 0 20px; }
+.stats-body-btn { height: 44px; padding: 0 14px; font-size: 14px; gap: 4px; }
+.stats-body-now { display: flex; align-items: baseline; gap: 4px; padding: 0 20px; margin-top: 2px; }
+.stats-body-now .num { font-size: 32px; font-weight: 600; }
+.stats-body-now .u { font-family: var(--font-num); font-size: 15px; font-weight: 600; }
+.stats-body-when { margin-left: 8px; font-size: 13px; color: var(--text-muted); }
+.stats-body-svg { display: block; width: calc(100% - 32px); height: auto; margin: 10px 16px 0; }
+.stats-body-svg path { fill: none; stroke: var(--text-muted); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.stats-body-axis { display: flex; justify-content: space-between; padding: 2px 20px 0; font-size: 11px; color: var(--text-muted); }
+.stats-body-list { margin-top: 8px; border-top: 1px solid var(--line); }
+.stats-body-list .stats-li { min-height: 56px; }
+.stats-body-add { margin-top: 24px; height: 52px; gap: 6px; }
+
+/* ── 시트 공통 (기록 상세 · 체중) ── */
+.stats-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.stats-sheet-titles h2 { font-size: 20px; font-weight: 700; line-height: 1.3; }
+.stats-sheet-titles p { margin-top: 2px; font-size: 13px; color: var(--text-muted); }
+.stats-sheet-head .btn-icon { margin: -6px -10px 0 0; }
+.stats-sheet-facts { display: flex; gap: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text-muted); }
+.stats-sheet-facts span { display: inline-flex; align-items: baseline; gap: 4px; }
+.stats-sheet-facts .num { font-size: 22px; font-weight: 600; color: var(--text); }
+.stats-dx-list { margin-top: 4px; }
+.stats-dx { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.stats-dx-h { display: flex; align-items: baseline; gap: 8px; }
+.stats-dx-h h3 { font-size: 15px; font-weight: 600; }
+.stats-dx-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.stats-dx-empty { padding: 10px 0; font-size: 13px; color: var(--text-muted); }
+.stats-sets { list-style: none; margin-top: 8px; display: grid; gap: 6px; }
+.stats-set { display: grid; grid-template-columns: 40px 1fr; align-items: baseline; font-size: 14px; color: var(--text); }
+.stats-set .num { font-weight: 600; }
+.stats-set-no { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+.stats-set-no.num { font-weight: 500; }
+.stats-set-tag { font-size: 11px; color: var(--text-muted); }
+.stats-del-confirm { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 16px; }
+.stats-sheet .sheet-delete-btn { margin-top: 16px; }
+
+/* ── 체중 입력 시트 ── */
+.stats-body-field {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 0 20px;
+}
+.stats-body-field input {
+  width: 6ch;
+  min-height: 64px;
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--r-inner);
+  color: var(--text);
+  font-size: 44px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+}
+.stats-body-field input:focus-visible { box-shadow: inset 0 0 0 2px var(--text); }
+.stats-body-unit { font-family: var(--font-num); font-size: 20px; font-weight: 600; color: var(--text-muted); }
+.stats-body-err { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -8px 0 8px; font-size: 13px; color: var(--warn); }
+.stats-body-big { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 12px 0 8px; }
+.stats-body-big .num { font-size: 56px; font-weight: 600; }
+.stats-body-big .u { font-family: var(--font-num); font-size: 20px; font-weight: 600; color: var(--text-muted); }

@@ -1,13 +1,13 @@
 {
   "name": "헬스앱",
   "short_name": "헬스앱",
-  "description": "AI 기반 피트니스 코치 - 웨이트·유산소·기록 관리",
+  "description": "운동 기록 - 웨이트·유산소·기록 관리",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#201E1B",
-  "theme_color": "#F68460",
+  "background_color": "#111215",
+  "theme_color": "#FF5A1F",
   "lang": "ko",
   "categories": ["health", "fitness", "lifestyle"],
   "icons": [

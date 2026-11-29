@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadApp } from './_harness.mjs';
+import { loadApp, readScreensSource } from './_harness.mjs';
 
 const app = loadApp();
 // vm 샌드박스가 만든 배열은 Node 렐름의 Array와 프로토타입이 달라 deepStrictEqual이 실패한다.
@@ -302,7 +302,7 @@ test('드릴 설명(cue/why)이 근비대·근육통·부상예방 효과를 약
 // 설명하지 않는다는 디자인 규칙에 따른 것이다. 그래서 "한계를 적었는가"가 아니라
 // **"근거 이상을 약속하지 않는가"** 를 화면 문구에서 직접 본다. 이쪽이 문구 형식과 무관하게 산다.
 test('스트레칭 화면이 근거 이상(근비대·부상 예방·근육통 감소)을 약속하지 않는다', () => {
-  const src = fs.readFileSync(path.join(DIR, '..', 'js', 'screens.js'), 'utf8');
+  const src = readScreensSource();
   assert.ok(src.includes('유연성 유지'), '스트레칭을 "유연성 유지"로 한정해 말해야 함 (§2 델파이 합의)');
 
   const fresh = loadApp();
